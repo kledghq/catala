@@ -45,16 +45,37 @@ let ts_keywords =
     "BigInt"; "Promise"; "Map"; "Set"; "Symbol"; "R"; "__tests";
   ]
 
+(** Like [String.to_camel_case], but an underscore between two digits is
+    kept: [cgi_287_2026] gives [Cgi287_2026], not [Cgi2872026]. *)
+let camel s =
+  let s = String.to_id s in
+  let n = String.length s in
+  let out = Buffer.create n in
+  let up = ref true in
+  let digit c = c >= '0' && c <= '9' in
+  String.iteri
+    (fun i c ->
+      if c = '_' then (
+        if
+          Buffer.length out > 0 && i < n - 1 && digit s.[i - 1] && digit s.[i + 1]
+        then Buffer.add_char out '_'
+        else up := true)
+      else (
+        let c = if c = '-' then '_' else c in
+        Buffer.add_char out (if !up then Char.uppercase_ascii c else c);
+        up := false))
+    s;
+  Buffer.contents out
+
 let lower_camel s =
-  let c = String.to_camel_case s in
+  let c = camel s in
   if c = "" then c else String.uncapitalize_ascii c
 
 let renaming =
   Renaming.program () ~reserved:ts_keywords ~skip_constant_binders:false
     ~constant_binder_name:None ~namespaced_fields:true ~namespaced_constrs:true
     ~prefix_module:false ~modnames_conflict:false ~f_var:lower_camel
-    ~f_field:lower_camel ~f_struct:String.to_camel_case
-    ~f_enum:String.to_camel_case ~f_constr:String.to_camel_case
+    ~f_field:lower_camel ~f_struct:camel ~f_enum:camel ~f_constr:camel
 
 (** Which operators get their source position as first argument. Comparisons
     on numbers, booleans and dates cannot fail, so they do not need one. *)
