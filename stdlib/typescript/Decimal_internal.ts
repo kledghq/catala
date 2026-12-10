@@ -3,9 +3,9 @@
 import * as R from '@kledg/catala-runtime'
 
 export function roundToDecimal(m: R.Decimal, n: R.Integer): R.Decimal {
-  if (n === 0n) return new R.Decimal(R.roundRat(m))
-  const pow10 = new R.Decimal(10n ** (n < 0n ? -n : n))
-  if (n > 0n) return new R.Decimal(R.roundRat(R.mulRat(m, pow10)) * pow10.den, pow10.num)
+  if (n === BigInt(0)) return new R.Decimal(R.roundRat(m))
+  const pow10 = new R.Decimal(BigInt(10) ** (n < BigInt(0) ? -n : n))
+  if (n > BigInt(0)) return new R.Decimal(R.roundRat(R.mulRat(m, pow10)) * pow10.den, pow10.num)
   const r = R.roundRat(new R.Decimal(m.num, m.den * pow10.num))
   return new R.Decimal(r * pow10.num)
 }

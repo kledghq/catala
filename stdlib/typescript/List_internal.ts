@@ -3,8 +3,8 @@
 import * as R from '@kledg/catala-runtime'
 
 export function sequence(start: R.Integer, stop: R.Integer): readonly R.Integer[] {
-  const len = stop - start + 1n
-  if (len <= 0n) return []
+  const len = stop - start + BigInt(1)
+  if (len <= BigInt(0)) return []
   return Array.from({ length: R.toSmallInt(len) }, (_, i) => start + BigInt(i))
 }
 

@@ -4,7 +4,10 @@
 # assertions in the generated code). One output directory per test file.
 out=/src/_conformance
 export PATH=/src/_install/bin:$PATH
-[ -d /src/kledg/examples/_build/libcatala/ocaml ] || (cd /src/kledg/examples && clerk run Franchise.catala_en >/dev/null)
+# Refresh the installed compiler and the clerk-compiled stdlib (the
+# interpreter, used by --autotest, loads it and checks it matches).
+opam exec -- dune install --profile release --prefix /src/_install catala >/dev/null 2>&1
+(cd /src/kledg/examples && rm -rf _build && clerk run Franchise.catala_en >/dev/null)
 rm -rf $out; mkdir -p $out
 CATALA=/src/_build/default/compiler/catala.exe
 for f in $(find /src/tests -path "*good*" \( -name "*.catala_en" -o -name "*.catala_fr" \) | sort); do

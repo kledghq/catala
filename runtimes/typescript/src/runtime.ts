@@ -23,15 +23,15 @@ export class Decimal {
   readonly num: bigint
   readonly den: bigint
 
-  constructor(num: bigint, den: bigint = 1n) {
-    if (den === 0n) throw new Error('Decimal with zero denominator')
-    if (den < 0n) {
+  constructor(num: bigint, den: bigint = BigInt(1)) {
+    if (den === BigInt(0)) throw new Error('Decimal with zero denominator')
+    if (den < BigInt(0)) {
       num = -num
       den = -den
     }
     const g = gcd(abs(num), den)
-    this.num = g > 1n ? num / g : num
-    this.den = g > 1n ? den / g : den
+    this.num = g > BigInt(1) ? num / g : num
+    this.den = g > BigInt(1) ? den / g : den
   }
 
   /** Parses "12", "-3.25", "1/3". */
@@ -41,26 +41,26 @@ export class Decimal {
     const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(s.trim())
     if (!m) throw new Error(`Invalid decimal literal: ${s}`)
     const decimals = m[3] ?? ''
-    const n = BigInt(m[2]! + decimals) * (m[1] === '-' ? -1n : 1n)
-    return new Decimal(n, 10n ** BigInt(decimals.length))
+    const n = BigInt(m[2]! + decimals) * (m[1] === '-' ? -BigInt(1) : BigInt(1))
+    return new Decimal(n, BigInt(10) ** BigInt(decimals.length))
   }
 
   sign(): number {
-    return this.num > 0n ? 1 : this.num < 0n ? -1 : 0
+    return this.num > BigInt(0) ? 1 : this.num < BigInt(0) ? -1 : 0
   }
 
   toString(maxDigits = 10): string {
-    const sign = this.num < 0n ? '-' : ''
+    const sign = this.num < BigInt(0) ? '-' : ''
     const n = abs(this.num)
     const intPart = n / this.den
     let rest = n % this.den
     let digits = ''
-    while (rest !== 0n && digits.length < maxDigits) {
-      rest *= 10n
+    while (rest !== BigInt(0) && digits.length < maxDigits) {
+      rest *= BigInt(10)
       digits += (rest / this.den).toString()
       rest %= this.den
     }
-    const approx = rest !== 0n ? '…' : ''
+    const approx = rest !== BigInt(0) ? '…' : ''
     return `${sign}${intPart}${digits ? '.' + digits : ''}${approx}`
   }
 
@@ -210,34 +210,34 @@ export function error(kind: ErrorKind, p: SourcePosition | readonly SourcePositi
 // Numbers
 
 function abs(n: bigint): bigint {
-  return n < 0n ? -n : n
+  return n < BigInt(0) ? -n : n
 }
 
 function gcd(a: bigint, b: bigint): bigint {
-  while (b !== 0n) [a, b] = [b, a % b]
+  while (b !== BigInt(0)) [a, b] = [b, a % b]
   return a
 }
 
 /** Floor division for bigints (rounds towards minus infinity). */
 function fdiv(a: bigint, b: bigint): bigint {
   const q = a / b
-  return (a % b !== 0n) && ((a < 0n) !== (b < 0n)) ? q - 1n : q
+  return (a % b !== BigInt(0)) && ((a < BigInt(0)) !== (b < BigInt(0))) ? q - BigInt(1) : q
 }
 
 /** round(q) = sgn(q) * floor(|q| + 1/2), as in the OCaml runtime. */
 export function roundRat(q: Decimal): bigint {
   const n = abs(q.num)
-  const r = fdiv(2n * n + q.den, 2n * q.den)
-  return q.num < 0n ? -r : r
+  const r = fdiv(BigInt(2) * n + q.den, BigInt(2) * q.den)
+  return q.num < BigInt(0) ? -r : r
 }
 
-export const ZERO = new Decimal(0n)
+export const ZERO = new Decimal(BigInt(0))
 
 export function decimalOfInteger(i: Integer): Decimal {
   return new Decimal(i)
 }
 export function decimalOfMoney(m: Money): Decimal {
-  return new Decimal(m, 100n)
+  return new Decimal(m, BigInt(100))
 }
 /** Truncates towards zero, like Q.to_bigint. */
 export function integerOfDecimal(d: Decimal): Integer {
@@ -247,13 +247,13 @@ export function integerOfMoney(m: Money): Integer {
   return roundRat(decimalOfMoney(m))
 }
 export function moneyOfDecimal(d: Decimal): Money {
-  return roundRat(mulRat(d, new Decimal(100n)))
+  return roundRat(mulRat(d, new Decimal(BigInt(100))))
 }
 export function moneyOfInteger(i: Integer): Money {
-  return i * 100n
+  return i * BigInt(100)
 }
 export function roundMoney(m: Money): Money {
-  return roundRat(new Decimal(m, 100n)) * 100n
+  return roundRat(new Decimal(m, BigInt(100))) * BigInt(100)
 }
 export function roundDecimal(d: Decimal): Decimal {
   return new Decimal(roundRat(d))
@@ -278,15 +278,15 @@ export function compareRat(a: Decimal, b: Decimal): number {
 }
 
 export function divIntInt(p: SourcePosition, a: Integer, b: Integer): Decimal {
-  if (b === 0n) error('DivisionByZero', p)
+  if (b === BigInt(0)) error('DivisionByZero', p)
   return new Decimal(a, b)
 }
 export function divRatRat(p: SourcePosition, a: Decimal, b: Decimal): Decimal {
-  if (b.num === 0n) error('DivisionByZero', p)
+  if (b.num === BigInt(0)) error('DivisionByZero', p)
   return new Decimal(a.num * b.den, a.den * b.num)
 }
 export function divMonMon(p: SourcePosition, a: Money, b: Money): Decimal {
-  if (b === 0n) error('DivisionByZero', p)
+  if (b === BigInt(0)) error('DivisionByZero', p)
   return new Decimal(a, b)
 }
 /** Multiplies then rounds to the nearest cent. */
@@ -297,7 +297,7 @@ export function multMonInt(m: Money, i: Integer): Money {
   return m * i
 }
 export function divMonRat(p: SourcePosition, m: Money, r: Decimal): Money {
-  if (r.num === 0n) error('DivisionByZero', p)
+  if (r.num === BigInt(0)) error('DivisionByZero', p)
   return multMonRat(m, new Decimal(r.den, r.num))
 }
 export function divMonInt(p: SourcePosition, m: Money, i: Integer): Money {

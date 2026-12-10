@@ -13,7 +13,7 @@ done
 mkdir -p $c/node_modules/@kledg && ln -sfn $root/runtimes/typescript $c/node_modules/@kledg/catala-runtime
 echo '{"type":"module"}' > $c/package.json
 cat > $c/tsconfig.json <<'J'
-{ "compilerOptions": { "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext",
+{ "compilerOptions": { "target": "ES2017", "lib": ["esnext"], "module": "NodeNext", "moduleResolution": "NodeNext",
     "strict": true, "skipLibCheck": true, "noEmitOnError": false },
   "include": ["*/*.ts"] }
 J

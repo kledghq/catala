@@ -3,8 +3,8 @@
 import * as R from '@kledg/catala-runtime'
 
 export function roundToDecimal(m: R.Money, n: R.Integer): R.Money {
-  if (n >= 2n) return m
-  if (n === 1n) return R.roundMoney(m * 10n) / 10n
-  const pow10 = 10n ** -n
+  if (n >= BigInt(2)) return m
+  if (n === BigInt(1)) return R.roundMoney(m * BigInt(10)) / BigInt(10)
+  const pow10 = BigInt(10) ** -n
   return R.roundMoney(m / pow10) * pow10
 }

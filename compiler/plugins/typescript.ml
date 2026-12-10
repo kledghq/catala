@@ -26,6 +26,7 @@ open Scalc.Ast
 module Runtime = Catala_runtime
 
 let runtime_module = ref "@kledg/catala-runtime"
+let import_ext = ref ".js"
 
 (* {1 Names} *)
 
@@ -176,13 +177,21 @@ let rec format_typ ctx ppf (typ : typ) : unit =
 
 (* {1 Expressions} *)
 
+(** Bigint values are written as [BigInt(...)] calls rather than [123n]
+    literals, which TypeScript rejects below target ES2020. Values beyond
+    2^53 go through a string so that no precision is lost. *)
+let format_bigint ppf i =
+  let s = Runtime.integer_to_string i in
+  if String.length s <= 15 then Format.fprintf ppf "BigInt(%s)" s
+  else Format.fprintf ppf "BigInt(\"%s\")" s
+
 let format_lit ppf (l : lit) =
   match l with
   | LBool b -> Format.pp_print_bool ppf b
-  | LInt i -> Format.fprintf ppf "%sn" (Runtime.integer_to_string i)
+  | LInt i -> format_bigint ppf i
   | LUnit -> Format.pp_print_string ppf "R.UNIT"
   | LRat q -> Format.fprintf ppf "R.Decimal.of(%s)" (js_string (Q.to_string q))
-  | LMoney m -> Format.fprintf ppf "%sn" (Runtime.integer_to_string m)
+  | LMoney m -> format_bigint ppf m
   | LDate d ->
     Format.fprintf ppf "R.date(%d, %d, %d)"
       (Runtime.integer_to_int (Runtime.year_of_date d))
@@ -578,9 +587,10 @@ let format_program ppf (p : program) type_ordering =
     (js_string !runtime_module);
   List.iter
     (fun (m, _) ->
-      Format.fprintf ppf "import * as %a from \"./%s.js\"@\n" VarName.format
+      Format.fprintf ppf "import * as %a from \"./%s%s\"@\n" VarName.format
         (ModuleName.Map.find m p.ctx.modules)
-        (ModuleName.to_string (ModuleName.normalise m)))
+        (ModuleName.to_string (ModuleName.normalise m))
+        !import_ext)
     (Program.modules_to_list ~trim_stdlib:false p.ctx.decl_ctx.ctx_modules);
   Format.fprintf ppf "@\n";
   List.iteri
@@ -600,8 +610,10 @@ let run
     check_invariants
     autotest
     runtime
+    ext
     options =
   Option.iter (fun r -> runtime_module := r) runtime;
+  Option.iter (fun e -> import_ext := e) ext;
   let open Driver.Commands in
   let prg, type_ordering, _ =
     Driver.Passes.scalc options ~includes ~stdlib ~optimize ~check_invariants
@@ -622,6 +634,13 @@ let runtime_flag =
     & info ["runtime"] ~docv:"MODULE"
         ~doc:"Import path of the TypeScript runtime (default @kledg/catala-runtime).")
 
+let import_ext_flag =
+  Cmdliner.Arg.(
+    value
+    & opt (some string) None
+    & info ["import-ext"] ~docv:"EXT"
+        ~doc:"Extension of relative module imports (default .js; use an empty string for bundlers).")
+
 let term =
   let open Cmdliner.Term in
   const run
@@ -632,6 +651,7 @@ let term =
   $ Cli.Flags.check_invariants
   $ Cli.Flags.autotest
   $ runtime_flag
+  $ import_ext_flag
 
 let () =
   Driver.Plugin.register "typescript" term
