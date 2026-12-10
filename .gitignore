@@ -23,3 +23,9 @@ build.ninja
 .catleg_secrets.toml
 *.tmp/
 perf.data*
+_install/
+_conformance/
+runtimes/typescript/dist/
+runtimes/typescript/node_modules/
+kledg/examples/out/
+kledg/examples/_build/

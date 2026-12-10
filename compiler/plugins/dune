@@ -75,3 +75,11 @@
  (section
   (site
    (catala plugins))))
+
+;; TypeScript backend (Kledg experiment)
+
+(executable
+ (name typescript)
+ (modules typescript)
+ (modes plugin)
+ (libraries catala.driver))

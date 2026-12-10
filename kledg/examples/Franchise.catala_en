@@ -1,0 +1,176 @@
+> Module Franchise
+
+# VAT franchise (franchise en base), CIBS from 2027-01-01
+
+```catala-metadata
+declaration enumeration Profession:
+  -- Ordinary
+  # Avocat, avocat au Conseil d'Etat, auteur d'oeuvre de l'esprit,
+  # artiste-interprete (CIBS art. L233-10)
+  -- LawyerAuthorOrPerformer
+
+declaration structure Turnover:
+  # All operations located in France
+  data all_operations content money
+  # Services other than food served on site, restaurant and lodging
+  data services content money
+  # For L233-10 professions only: "operations metiers" (L233-11)
+  data profession_operations content money
+  data other_operations content money
+
+declaration structure Ceilings:
+  data all_operations content money
+  data services content money
+  data profession_operations content money
+  data other_operations content money
+
+declaration scope FranchiseCeilings:
+  input profession content Profession
+  output previous_year content Ceilings
+  output current_year content Ceilings
+
+declaration scope FranchiseEligibility:
+  input profession content Profession
+  input previous_year content Turnover
+  input current_year content Turnover
+  input waived content boolean
+  ceilings scope FranchiseCeilings
+  output previous_year_exceeded content boolean
+  output current_year_exceeded content boolean
+  output franchised content boolean
+```
+
+## Article L233-9 (LEGIARTI000054524566, in force 2027-01-01)
+
+Les plafonds français de franchise des entreprises rattachées à la France ou à
+un autre Etat membre de l'Union européenne, déterminés selon la nature des
+opérations et la période d'évaluation, sont les suivants : toutes les
+opérations, 85 000 € pour l'année civile précédente et 93 500 € pour l'année en
+cours ; prestations de services autres que les livraisons à consommer sur place
+et les prestations de restauration et d'hébergement, 37 500 € et 41 250 €.
+
+```catala
+scope FranchiseCeilings:
+  label l233_9 definition previous_year equals Ceilings {
+    -- all_operations: $85,000
+    -- services: $37,500
+    # Not applicable outside L233-10: no ceiling
+    -- profession_operations: $1,000,000,000
+    -- other_operations: $1,000,000,000
+  }
+  label l233_9 definition current_year equals Ceilings {
+    -- all_operations: $93,500
+    -- services: $41,250
+    -- profession_operations: $1,000,000,000
+    -- other_operations: $1,000,000,000
+  }
+```
+
+## Article L233-10 (LEGIARTI000054524564, in force 2027-01-01)
+
+Par dérogation à l'article L. 233-9, pour l'avocat, l'avocat au Conseil d'Etat
+et à la Cour de cassation, l'auteur d'œuvre de l'esprit et l'artiste-interprète,
+les plafonds sont : opérations métiers au sens de l'article L. 223-11, 50 000 €
+pour l'année civile précédente et 55 000 € pour l'année en cours ; autres
+opérations, 35 000 € et 38 500 €.
+
+```catala
+scope FranchiseCeilings:
+  exception l233_9 definition previous_year
+  under condition profession with pattern LawyerAuthorOrPerformer
+  consequence equals Ceilings {
+    -- all_operations: $1,000,000,000
+    -- services: $1,000,000,000
+    -- profession_operations: $50,000
+    -- other_operations: $35,000
+  }
+  exception l233_9 definition current_year
+  under condition profession with pattern LawyerAuthorOrPerformer
+  consequence equals Ceilings {
+    -- all_operations: $1,000,000,000
+    -- services: $1,000,000,000
+    -- profession_operations: $55,000
+    -- other_operations: $38,500
+  }
+```
+
+## Article L233-3 (LEGIARTI000054524584, in force 2027-01-01)
+
+L'entreprise franchisée en France et rattachée à la France s'entend de
+l'assujetti qui remplit l'ensemble des conditions suivantes : [...] 2° Aucun des
+plafonds de franchise nationale, évalués au cours de l'année civile précédente
+et depuis le début de l'année civile en cours [...], n'est dépassé ; 3° Il n'a
+pas renoncé à être qualifié d'entreprise franchisée dans les conditions prévues
+à l'article L. 233-6.
+
+```catala
+scope FranchiseEligibility:
+  definition ceilings.profession equals profession
+
+  definition previous_year_exceeded equals
+    previous_year.all_operations > ceilings.previous_year.all_operations
+    or previous_year.services > ceilings.previous_year.services
+    or previous_year.profession_operations > ceilings.previous_year.profession_operations
+    or previous_year.other_operations > ceilings.previous_year.other_operations
+
+  definition current_year_exceeded equals
+    current_year.all_operations > ceilings.current_year.all_operations
+    or current_year.services > ceilings.current_year.services
+    or current_year.profession_operations > ceilings.current_year.profession_operations
+    or current_year.other_operations > ceilings.current_year.other_operations
+
+  definition franchised equals
+    not previous_year_exceeded and not current_year_exceeded and not waived
+```
+
+## Tests
+
+```catala
+#[test]
+declaration scope TestConsultant:
+  output result content FranchiseEligibility
+
+scope TestConsultant:
+  # A consultant (services only) with 40 000 EUR last year: over 37 500 EUR
+  definition result equals output of FranchiseEligibility with {
+    -- profession: Ordinary
+    -- previous_year: Turnover { -- all_operations: $40,000 -- services: $40,000
+                                 -- profession_operations: $0 -- other_operations: $0 }
+    -- current_year: Turnover { -- all_operations: $10,000 -- services: $10,000
+                                -- profession_operations: $0 -- other_operations: $0 }
+    -- waived: false
+  }
+  assertion not result.franchised
+
+#[test]
+declaration scope TestLawyer:
+  output result content FranchiseEligibility
+
+scope TestLawyer:
+  # A lawyer with 45 000 EUR of legal work last year: under 50 000 EUR
+  definition result equals output of FranchiseEligibility with {
+    -- profession: LawyerAuthorOrPerformer
+    -- previous_year: Turnover { -- all_operations: $45,000 -- services: $45,000
+                                 -- profession_operations: $45,000 -- other_operations: $0 }
+    -- current_year: Turnover { -- all_operations: $20,000 -- services: $20,000
+                                -- profession_operations: $20,000 -- other_operations: $0 }
+    -- waived: false
+  }
+  assertion result.franchised
+```
+
+```catala
+#[test]
+declaration scope TestLawyer20M:
+  output result content FranchiseEligibility
+
+scope TestLawyer20M:
+  definition result equals output of FranchiseEligibility with {
+    -- profession: LawyerAuthorOrPerformer
+    -- previous_year: Turnover { -- all_operations: $20,000,000 -- services: $20,000,000
+                                 -- profession_operations: $0 -- other_operations: $0 }
+    -- current_year: Turnover { -- all_operations: $0 -- services: $0
+                                -- profession_operations: $0 -- other_operations: $0 }
+    -- waived: false
+  }
+```
