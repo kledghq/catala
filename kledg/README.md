@@ -23,7 +23,7 @@ and money (cents) and exact rationals for decimals.
 
 ```sh
 docker build --platform linux/arm64 -t kledg-catala-dev -f kledg/dev.Dockerfile .   # once (context: a dir with catala.opam, dates_calc.opam)
-docker run --rm -v "$PWD":/src kledg-catala-dev sh -c 'opam exec -- dune build --profile release @install; opam exec -- dune install --profile release --prefix /src/_install catala'
+docker run --rm -v "$PWD":/src kledg-catala-dev sh -c 'opam exec -- dune build -p catala @install && opam exec -- dune build --profile release --ignore-promoted-rules compiler/plugins/typescript.cmxs && opam exec -- dune install --profile release --prefix /src/_install catala'
 kledg/compile.sh kledg/examples Franchise.catala_en out/Franchise.ts
 ```
 
