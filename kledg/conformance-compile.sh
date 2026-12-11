@@ -17,14 +17,13 @@ export PATH=/src/_install/bin:$PATH
 # the stdlib built by clerk and checks it matches).
 opam exec -- dune install --profile release --prefix /src/_install catala >/dev/null 2>&1
 rm -rf $out $work; mkdir -p $out/_stdlib $work
-PLUGINS=--plugin-dir=/src/_build/default/compiler/plugins
 
 # The standard library in TypeScript: generated modules, then the hand-written
 # implementations of its external modules.
 (cd /src/stdlib && for f in *.catala_en *.catala_fr; do
   grep -m1 "^> Module" "$f" | grep -q external && continue
   m=$(grep -m1 "^> Module" "$f" | sed -E "s/> Module ([A-Za-z0-9_]+).*/\1/")
-  catala typescript $PLUGINS --no-stdlib -I . "$f" -o $out/_stdlib/$m.ts >/dev/null 2>&1 || echo "stdlib: $f not compiled"
+  catala typescript --no-stdlib -I . "$f" -o $out/_stdlib/$m.ts >/dev/null 2>&1 || echo "stdlib: $f not compiled"
 done)
 cp /src/stdlib/typescript/*.ts $out/_stdlib/
 
@@ -71,10 +70,10 @@ find /src/tests -path "*good*" \( -name "*.catala_en" -o -name "*.catala_fr" \) 
     if grep -m1 "^> Module" "$g" | grep -q external; then
       cp "/src/kledg/conformance-externals/$m.ts" "$mods/" 2>/dev/null
     else
-      (cd "$w/_build" && catala typescript $PLUGINS --stdlib=libcatala -I . "$(basename "$g")" -o "$mods/$m.ts") >/dev/null 2>&1
+      (cd "$w/_build" && catala typescript --stdlib=libcatala -I . "$(basename "$g")" -o "$mods/$m.ts") >/dev/null 2>&1
     fi
   done
-  if (cd "$w/_build" && catala typescript $PLUGINS --stdlib=libcatala -I . --autotest "$base" -o "$d/Main.ts") > "$d/compile.log" 2>&1; then
+  if (cd "$w/_build" && catala typescript --stdlib=libcatala -I . --autotest "$base" -o "$d/Main.ts") > "$d/compile.log" 2>&1; then
     cp "$mods"/*.ts "$d/" 2>/dev/null
     # The test's own module, if it is one, is Main.ts: no second copy.
     m=$(modname "$f")

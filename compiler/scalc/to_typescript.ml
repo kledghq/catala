@@ -13,20 +13,15 @@
    License for the specific language governing permissions and limitations under
    the License. *)
 
-(** TypeScript backend plugin.
-
-    Translates the statement calculus (Scalc) into typed TypeScript that runs
-    on the [@kledg/catala-runtime] package. Integers and money are [bigint]
-    (money in cents), decimals are exact rationals, so no value is ever
-    truncated. Usage: [catala typescript --plugin-dir=DIR file.catala_fr]. *)
+(** Translates the statement calculus into typed TypeScript, which runs on
+    the runtime in [runtimes/typescript]. Integers and money are [bigint]
+    (money in cents) and decimals exact rationals, so no value is ever
+    truncated. *)
 
 open Catala_utils
 open Shared_ast
-open Scalc.Ast
+open Ast
 module Runtime = Catala_runtime
-
-let runtime_module = ref "@kledg/catala-runtime"
-let import_ext = ref ".js"
 
 (* {1 Names} *)
 
@@ -608,7 +603,14 @@ let format_tests ctx ppf (p : program) =
     tests;
   Format.fprintf ppf "@]@,}@,"
 
-let format_program ppf (p : program) type_ordering =
+let default_runtime_module = "@kledg/catala-runtime"
+
+let format_program
+    ?(runtime_module = default_runtime_module)
+    ?(import_ext = ".js")
+    ppf
+    (p : program)
+    type_ordering =
   Hashtbl.reset positions;
   positions_order := [];
   let body = Buffer.create 4096 in
@@ -633,13 +635,13 @@ let format_program ppf (p : program) type_ordering =
     "/* eslint-disable */@\n\
      // @@ts-nocheck is not used: the generated code is type checked.@\n@\n\
      import * as R from %s@\n"
-    (js_string !runtime_module);
+    (js_string runtime_module);
   List.iter
     (fun (m, _) ->
       Format.fprintf ppf "import * as %a from \"./%s%s\"@\n" VarName.format
         (ModuleName.Map.find m p.ctx.modules)
         (ModuleName.to_string (ModuleName.normalise m))
-        !import_ext)
+        import_ext)
     (Program.modules_to_list ~trim_stdlib:false p.ctx.decl_ctx.ctx_modules);
   Format.fprintf ppf "@\n";
   List.iteri
@@ -648,68 +650,3 @@ let format_program ppf (p : program) type_ordering =
   Format.pp_print_string ppf (Buffer.contents body);
   Format.fprintf ppf "@\n";
   Format.pp_print_flush ppf ()
-
-(* {1 Plugin registration} *)
-
-let run
-    includes
-    stdlib
-    output
-    optimize
-    check_invariants
-    autotest
-    runtime
-    ext
-    options =
-  Option.iter (fun r -> runtime_module := r) runtime;
-  Option.iter (fun e -> import_ext := e) ext;
-  let open Driver.Commands in
-  let prg, type_ordering, _ =
-    Driver.Passes.scalc options ~includes ~stdlib ~optimize ~check_invariants
-      ~autotest ~closure_conversion:false ~keep_special_ops:false
-      ~dead_value_assignment:false ~no_struct_literals:false
-      ~keep_module_names:false ~monomorphize_types:false
-      ~renaming:(Some renaming) ~lift_pos:(Some op_needs_pos)
-      ~split_threshold:None ~split_scope_var_defs:false
-  in
-  Message.debug "Compiling program into TypeScript...";
-  get_output_format options
-    ~ext:(if Global.options.gen_external then "template.ts" else "ts")
-    output
-  @@ fun file ppf ->
-  format_program ppf prg type_ordering;
-  if Global.options.gen_external then
-    Option.iter
-      (Message.result "Generated template external implementations:@ %a"
-         File.format)
-      file
-
-let runtime_flag =
-  Cmdliner.Arg.(
-    value
-    & opt (some string) None
-    & info ["runtime"] ~docv:"MODULE"
-        ~doc:"Import path of the TypeScript runtime (default @kledg/catala-runtime).")
-
-let import_ext_flag =
-  Cmdliner.Arg.(
-    value
-    & opt (some string) None
-    & info ["import-ext"] ~docv:"EXT"
-        ~doc:"Extension of relative module imports (default .js; use an empty string for bundlers).")
-
-let term =
-  let open Cmdliner.Term in
-  const run
-  $ Cli.Flags.include_dirs
-  $ Cli.Flags.stdlib_dir
-  $ Cli.Flags.output
-  $ Cli.Flags.optimize
-  $ Cli.Flags.check_invariants
-  $ Cli.Flags.autotest
-  $ runtime_flag
-  $ import_ext_flag
-
-let () =
-  Driver.Plugin.register "typescript" term
-    ~doc:"Generates a TypeScript translation of the Catala program."

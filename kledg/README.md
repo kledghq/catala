@@ -12,18 +12,18 @@ and money (cents) and exact rationals for decimals.
 
 | Path | What |
 |---|---|
-| `compiler/plugins/typescript.ml` | Code generator, a plugin on the statement calculus (Scalc), modelled on the Python backend. Registered as `catala typescript`. |
+| `compiler/scalc/to_typescript.ml` | Code generator on the statement calculus (Scalc), modelled on the Python backend; `catala typescript` in `compiler/driver.ml`. |
 | `runtimes/typescript/` | `@kledg/catala-runtime`: values, operators, dates (port of Dates_calc), default-logic errors with law positions, test runner. |
 | `stdlib/typescript/` | Hand-written implementations of the five external stdlib modules, ported from `stdlib/ocaml`. |
 | `kledg/dev.Dockerfile` | arm64 image with OCaml 5.3 and Catala's build dependencies; the source tree is mounted at `/src`. |
-| `kledg/compile.sh` | Rebuilds the plugin and compiles one Catala file to TypeScript. |
+| `kledg/compile.sh` | Rebuilds the compiler and compiles one Catala file to TypeScript. |
 | `kledg/conformance-*.sh` | Compiles Catala's own test suite with `--autotest` and runs it. |
 
 ## Usage
 
 ```sh
 docker build --platform linux/arm64 -t kledg-catala-dev -f kledg/dev.Dockerfile .   # once (context: a dir with catala.opam, dates_calc.opam)
-docker run --rm -v "$PWD":/src kledg-catala-dev sh -c 'opam exec -- dune build -p catala @install && opam exec -- dune build --profile release --ignore-promoted-rules compiler/plugins/typescript.cmxs && opam exec -- dune install --profile release --prefix /src/_install catala'
+docker run --rm -v "$PWD":/src kledg-catala-dev sh -c 'opam exec -- dune build -p catala @install && opam exec -- dune install --profile release --prefix /src/_install catala'
 kledg/compile.sh kledg/examples Franchise.catala_en out/Franchise.ts
 ```
 
