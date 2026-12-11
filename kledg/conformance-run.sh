@@ -7,19 +7,21 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 TSC=${TSC:-$HOME/code/kledg/node_modules/.bin/tsc}
 c=$root/_conformance
 runner=$root/runtimes/typescript/dist/run-tests.js
-for d in $(grep '^ok' $c/compile.txt | cut -d' ' -f2 | sed 's#/#__#g; s#\.catala_..$##'); do
-  cp $root/kledg/examples/out/*_en.ts $root/kledg/examples/out/*_internal.ts $c/$d/ 2>/dev/null
+slug() { echo "$1" | sed 's#/#__#g; s# #_#g; s#\.catala_..$##'; }
+dirs() { grep '^ok ' $c/compile.txt | cut -c4- | while IFS= read -r rel; do slug "$rel"; done; }
+for d in $(dirs); do
+  cp $c/_stdlib/*.ts $c/$d/
 done
 mkdir -p $c/node_modules/@kledg && ln -sfn $root/runtimes/typescript $c/node_modules/@kledg/catala-runtime
 echo '{"type":"module"}' > $c/package.json
 cat > $c/tsconfig.json <<'J'
 { "compilerOptions": { "target": "ES2017", "lib": ["esnext"], "module": "NodeNext", "moduleResolution": "NodeNext",
     "strict": true, "skipLibCheck": true, "noEmitOnError": false },
-  "include": ["*/*.ts"] }
+  "include": ["*/*.ts"], "exclude": ["_stdlib"] }
 J
 (cd $c && $TSC -p . > tsc.log 2>&1)
 pass=0; fail=0; : > $c/run.txt
-for d in $(grep '^ok' $c/compile.txt | cut -d' ' -f2 | sed 's#/#__#g; s#\.catala_..$##'); do
+for d in $(dirs); do
   if (cd $c/$d && node $runner Main.js > run.log 2>&1); then pass=$((pass+1)); echo "pass $d" >> $c/run.txt
   else fail=$((fail+1)); echo "FAIL $d" >> $c/run.txt; fi
 done

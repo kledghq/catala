@@ -38,15 +38,25 @@ docker run --rm -v "$PWD":/src kledg-catala-dev /src/kledg/conformance-compile.s
 kledg/conformance-run.sh
 ```
 
-State on 2026-12-10: 181 valid test programs; 148 compile and all 148 pass
-(strict type check, 0 errors). The 33 others fail for harness reasons (French
-stdlib and multi-module tests not prepared for the interpreter, 3 external
-modules that need hand-written code, 1 typing error to investigate). A planted
-rounding bug in the runtime makes 3 tests fail, so the check is effective.
+Each test directory is copied to a scratch directory where `clerk run` builds
+the modules and the stdlib (both languages) the interpreter needs; the modules
+are compiled to TypeScript next to each test. External modules of the test
+suite are implemented by hand in `kledg/conformance-externals/` (ported from
+the Python ones); `catala typescript --gen-external` writes a template.
+
+State on 2026-12-11: 179 valid test programs. 2 expect an error and are
+skipped; 4 are external modules (hand-written). Of the 173 others, 172 compile
+and all 172 pass (strict type check, 0 errors). The one left,
+`typing/good/abstract`, uses an external module from another test directory
+that clerk cannot build outside Catala's own test tree. A planted rounding bug
+in the runtime makes 3 tests fail, so the check is effective.
 
 ## Known gaps
 
-- JSON input (`ValueFromJson`) and execution traces are not supported.
-- Multi-module projects and French stdlib not yet wired into the harness.
+- Execution traces are not supported.
+- JSON input is supported for values of external types only (each external
+  module exports `<Type>FromJson`); the runtime compares external values with
+  `===` on strings, by content on Maps, or through the `R.EQUAL` / `R.COMPARE`
+  methods a value defines.
 - Scope functions take Catala's raw input structures; a friendlier API for
   Kledg (plain inputs, typed outputs, cited sources) is still to design.

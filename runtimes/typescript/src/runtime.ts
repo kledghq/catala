@@ -377,9 +377,31 @@ function cmpNum(a: number, b: number): number {
 // ---------------------------------------------------------------------------
 // Generic equality and comparison (well-typed values only)
 
+/** Values of an external type (a module marked external, implemented by
+    hand) may define how they compare, under these keys; strings and Maps
+    compare by value without them. */
+export const EQUAL: unique symbol = Symbol.for('catala.equal')
+export const COMPARE: unique symbol = Symbol.for('catala.compare')
+export interface ExternalValue {
+  [EQUAL]?(p: SourcePosition, other: unknown): boolean
+  [COMPARE]?(p: SourcePosition, other: unknown): number
+}
+
+function hook<K extends typeof EQUAL | typeof COMPARE>(a: unknown, k: K): ExternalValue[K] | undefined {
+  return typeof a === 'object' && a !== null && typeof (a as ExternalValue)[k] === 'function' ? (a as ExternalValue)[k] : undefined
+}
+
 export function equal(p: SourcePosition, a: unknown, b: unknown): boolean {
-  if (typeof a === 'bigint' || typeof a === 'boolean' || a === null) return a === b
+  if (typeof a === 'bigint' || typeof a === 'boolean' || typeof a === 'string' || a === null) return a === b
   if (typeof a === 'function' || typeof b === 'function') return error('UncomparableValues', p)
+  const eq = hook(a, EQUAL)
+  if (eq) return eq.call(a, p, b)
+  if (a instanceof Map) {
+    const bb = b as Map<unknown, unknown>
+    if (a.size !== bb.size) return false
+    for (const [k, v] of a) if (!bb.has(k) || !equal(p, v, bb.get(k))) return false
+    return true
+  }
   if (a instanceof Decimal) return compareRat(a, b as Decimal) === 0
   if (a instanceof CDate) return D.compareDates(a, b as CDate) === 0
   if (a instanceof Duration) return equalPeriods(p, a, b as Duration)
@@ -401,8 +423,12 @@ export function equal(p: SourcePosition, a: unknown, b: unknown): boolean {
 export function compare(p: SourcePosition, a: unknown, b: unknown): number {
   if (typeof a === 'bigint') return a < (b as bigint) ? -1 : a > (b as bigint) ? 1 : 0
   if (typeof a === 'boolean') return a === b ? 0 : a ? 1 : -1
+  if (typeof a === 'string') return a < (b as string) ? -1 : a > (b as string) ? 1 : 0
   if (a === null) return 0
   if (typeof a === 'function' || typeof b === 'function') return error('UncomparableValues', p)
+  const cmp = hook(a, COMPARE)
+  if (cmp) return cmp.call(a, p, b)
+  if (a instanceof Map) return error('UncomparableValues', p)
   if (a instanceof Decimal) return compareRat(a, b as Decimal)
   if (a instanceof CDate) return D.compareDates(a, b as CDate)
   if (a instanceof Duration) return comparePeriods(p, a, b as Duration)
