@@ -258,8 +258,11 @@ validate-py-runtime: dependencies-python
 	@$(PY_VENV_ACTIVATE) MYPYPATH=$(PWD)/runtimes/python/src/catala: mypy -p catala_runtime
 	@$(PY_VENV_ACTIVATE) PYTHONPATH=$(PWD)/runtimes/python/src/catala: mypy --follow-untyped-imports stdlib/python/*
 
+validate-ts-runtime:
+	@tsc -p runtimes/typescript/tsconfig.json --noEmit
+
 backend-tests:
-	@$(PY_VENV_ACTIVATE) $(CLERK_BIN) test tests --exe $(CATALA_BIN) --backend ocaml,c,python,java -c--disable-warnings
+	@$(PY_VENV_ACTIVATE) $(CLERK_BIN) test tests --exe $(CATALA_BIN) --backend ocaml,c,python,java,typescript -c--disable-warnings
 
 #> test					: Run interpreter tests
 test: .FORCE unit-tests
