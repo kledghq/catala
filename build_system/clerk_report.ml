@@ -287,7 +287,17 @@ let print_diff ppf p1 p2 =
     |> printer ppf
 
 let catala_commands_with_output_flag =
-  ["makefile"; "html"; "latex"; "ocaml"; "python"; "java"; "r"; "c"]
+  [
+    "makefile";
+    "html";
+    "latex";
+    "ocaml";
+    "python";
+    "java";
+    "typescript";
+    "r";
+    "c";
+  ]
 
 let pfile =
   let open File in
@@ -522,6 +532,7 @@ let summary ~build_dir ?(backend_tests = []) tests =
             | `C -> "C"
             | `Python -> "Python"
             | `Java -> "Java"
+            | `TypeScript -> "TypeScript"
           in
           String.Map.update bk
             (fun r ->
