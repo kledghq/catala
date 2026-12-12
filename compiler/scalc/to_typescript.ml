@@ -255,7 +255,10 @@ let rec format_expr ctx ppf (e : expr) : unit =
       (StructField.Map.bindings fields)
   | EStructFieldAccess { e1; field; _ } ->
     Format.fprintf ppf "%a.%a" fe e1 StructField.format field
-  | ETuple es -> Format.fprintf ppf "([%a] as const)" (pp_list fe) es
+  | ETuple es -> Format.fprintf ppf "[%a] as const" (pp_list fe) es
+  | ETupleAccess { e1 = (ETuple _, _) as e1; index; _ } ->
+    (* [[a, b] as const[0]] would parse [const[0]] as a type *)
+    Format.fprintf ppf "(%a)[%d]" fe e1 index
   | ETupleAccess { e1; index; _ } -> Format.fprintf ppf "%a[%d]" fe e1 index
   | EInj { cons; name; _ } when is_option name && EnumConstructor.equal cons ConstantNames.none_constr ->
     Format.pp_print_string ppf "R.absent"
