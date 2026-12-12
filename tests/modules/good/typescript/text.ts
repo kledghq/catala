@@ -1,5 +1,5 @@
 // External module Text (tests/modules/good/text.catala_en).
-import * as R from '@kledg/catala-runtime'
+import * as R from '@catala-lang/catala-runtime'
 
 /** Text is a JavaScript string: the runtime compares strings by value. */
 export type Text = string

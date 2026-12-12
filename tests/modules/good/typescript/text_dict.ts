@@ -1,5 +1,5 @@
 // External module Text_dict (tests/modules/good/text_dict.catala_en).
-import * as R from '@kledg/catala-runtime'
+import * as R from '@catala-lang/catala-runtime'
 import * as text from './Text.js'
 import * as modDef from './Mod_def.js'
 

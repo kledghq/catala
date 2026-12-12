@@ -1,6 +1,6 @@
 // Hand-written implementation of the external module Date_internal
 // (stdlib/date_internal.catala_en), ported from stdlib/ocaml/date_internal.ml.
-import * as R from '@kledg/catala-runtime'
+import * as R from '@catala-lang/catala-runtime'
 
 const pad = (n: bigint, w: number) => String(n).padStart(w, '0')
 

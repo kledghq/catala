@@ -1,7 +1,7 @@
 (documentation
  (package catala))
 
-(dirs jsoo ocaml python java r rescript c)
+(dirs jsoo ocaml python java r rescript c typescript)
 
 ; Installation is done as source under catala lib directory
 ; For dev version this makes it easy to install the proper runtime with just
@@ -37,6 +37,17 @@
  (package catala)
  (source_trees
   (java as runtime/java))
+ (section lib))
+
+;; TypeScript runtime, installed as source (compiled by clerk with tsc)
+
+(install
+ (package catala)
+ (files
+  (typescript/package.json as runtime/typescript/package.json)
+  (typescript/tsconfig.json as runtime/typescript/tsconfig.json)
+  (glob_files
+   (typescript/src/*.ts with_prefix runtime/typescript/src)))
  (section lib))
 
 ;; ; Rescript runtime -- disabled

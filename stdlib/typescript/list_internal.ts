@@ -1,6 +1,6 @@
 // Hand-written implementation of List_internal, ported from
 // stdlib/ocaml/list_internal.ml.
-import * as R from '@kledg/catala-runtime'
+import * as R from '@catala-lang/catala-runtime'
 
 export function sequence(start: R.Integer, stop: R.Integer): readonly R.Integer[] {
   const len = stop - start + BigInt(1)

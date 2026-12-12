@@ -1,6 +1,6 @@
 // Hand-written implementation of Decimal_internal, ported from
 // stdlib/ocaml/decimal_internal.ml.
-import * as R from '@kledg/catala-runtime'
+import * as R from '@catala-lang/catala-runtime'
 
 export function roundToDecimal(m: R.Decimal, n: R.Integer): R.Decimal {
   if (n === BigInt(0)) return new R.Decimal(R.roundRat(m))

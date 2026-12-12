@@ -1,6 +1,6 @@
 // External module Prorata_external (tests/modules/good/prorata_external.catala_en),
 // ported from python/prorata_external.py.
-import * as R from '@kledg/catala-runtime'
+import * as R from '@catala-lang/catala-runtime'
 
 const sum = (ms: readonly R.Money[]): R.Money => ms.reduce((a, b) => a + b, BigInt(0))
 const P = R.pos('prorata_external.catala_en', 0, 0, 0, 0, [])

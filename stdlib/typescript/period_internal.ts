@@ -1,6 +1,6 @@
 // Hand-written implementation of Period_internal, ported from
 // stdlib/ocaml/period_internal.ml.
-import * as R from '@kledg/catala-runtime'
+import * as R from '@catala-lang/catala-runtime'
 
 type P = readonly [R.CDate, R.CDate]
 

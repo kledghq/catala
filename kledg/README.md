@@ -13,11 +13,13 @@ and money (cents) and exact rationals for decimals.
 | Path | What |
 |---|---|
 | `compiler/scalc/to_typescript.ml` | Code generator on the statement calculus (Scalc), modelled on the Python backend; `catala typescript` in `compiler/driver.ml`. |
-| `runtimes/typescript/` | `@kledg/catala-runtime`: values, operators, dates (port of Dates_calc), default-logic errors with law positions, test runner. |
+| `runtimes/typescript/` | `@catala-lang/catala-runtime`: values, operators, dates (port of Dates_calc), default-logic errors with law positions, test runner. |
 | `stdlib/typescript/` | Hand-written implementations of the five external stdlib modules, ported from `stdlib/ocaml`. |
+| `build_system/clerk_backend/typescript.ml` | `clerk` backend: builds the runtime with `tsc`, links each test with its modules, runs it with `node`. |
+| `tests/modules/good/typescript/` | Hand-written external modules of Catala's test suite (ported from the Python ones). |
 | `kledg/dev.Dockerfile` | arm64 image with OCaml 5.3 and Catala's build dependencies; the source tree is mounted at `/src`. |
 | `kledg/compile.sh` | Rebuilds the compiler and compiles one Catala file to TypeScript. |
-| `kledg/conformance-*.sh` | Compiles Catala's own test suite with `--autotest` and runs it. |
+| `kledg/in-dev-image.sh` | Runs a command in the dev image with `tsc` available (mounted from a host `node_modules`). |
 
 ## Usage
 
@@ -29,27 +31,22 @@ kledg/compile.sh kledg/examples Franchise.catala_en out/Franchise.ts
 
 ## Conformance
 
-`--autotest` makes the compiler run the interpreter on every `#[test]` scope and
-embed its results as assertions in the generated code, so a run checks the
-TypeScript output against the reference interpreter.
+The backend is wired into `clerk` like Python and Java, so Catala's own test
+suite runs on it unchanged:
 
 ```sh
-docker run --rm -v "$PWD":/src kledg-catala-dev /src/kledg/conformance-compile.sh
-kledg/conformance-run.sh
+kledg/in-dev-image.sh 'clerk test tests --backend typescript'
 ```
 
-Each test directory is copied to a scratch directory where `clerk run` builds
-the modules and the stdlib (both languages) the interpreter needs; the modules
-are compiled to TypeScript next to each test. External modules of the test
-suite are implemented by hand in `kledg/conformance-externals/` (ported from
-the Python ones); `catala typescript --gen-external` writes a template.
+`clerk` compiles each `#[test]` scope with the interpreter's results embedded
+as assertions (`--autotest`), type checks the generated TypeScript with
+`tsc --strict`, then runs it with `node`. External modules are looked up in a
+`typescript/` directory next to their declaration; `catala typescript
+--gen-external` writes a template.
 
-State on 2026-12-11: 179 valid test programs. 2 expect an error and are
-skipped; 4 are external modules (hand-written). Of the 173 others, 172 compile
-and all 172 pass (strict type check, 0 errors). The one left,
-`typing/good/abstract`, uses an external module from another test directory
-that clerk cannot build outside Catala's own test tree. A planted rounding bug
-in the runtime makes 3 tests fail, so the check is effective.
+State on 2026-12-12: 213 of 213 tests pass. A planted bug in the runtime's
+rational addition makes 2 of the 7 `dec` and `arithmetic` tests fail, so the
+check is effective.
 
 ## Known gaps
 

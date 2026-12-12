@@ -1,5 +1,5 @@
 // External module Dictionnary_ext (tests/modules/good/dictionnary_ext.catala_en).
-import * as R from '@kledg/catala-runtime'
+import * as R from '@catala-lang/catala-runtime'
 
 /** An immutable map: store returns a copy. Integer keys are bigints, which a
     Map compares by value. */
