@@ -196,6 +196,78 @@ let rec format_typ ctx ppf (typ : typ) : unit =
   | TClosureEnv -> Format.pp_print_string ppf "unknown"
   | TError -> assert false
 
+let is_option e = EnumName.equal e ConstantNames.option_enum
+
+(* {1 Traces}
+
+   With [--trace], the generated code records the execution trace that the
+   interpreter and the OCaml runtime print as JSON. The static part of each
+   trace element (its kind and position) is serialized here, by the OCaml
+   runtime's own printer; the TypeScript runtime adds the value and the
+   sub-trace. Values are serialized by functions generated from their types,
+   since integers and money are both [bigint] at run time. *)
+
+let tracing () = Global.options.trace <> None
+
+(** JSON of a trace element up to its position: [{"element":...,"pos":...]. *)
+let trace_head (tag, pos) =
+  let json =
+    Runtime.Json.trace
+      [
+        {
+          Runtime.kind = Interpreter.tag_to_runtime tag;
+          pos = Expr.pos_to_runtime pos;
+          value = None;
+          sub_trace = [];
+        };
+      ]
+  in
+  (* Drop the enclosing "[" and the closing "}]" *)
+  String.sub json 1 (String.length json - 3)
+
+(** Name of the JSON serializer generated for a structure or an enumeration. *)
+let format_json_name
+    (type id)
+    (module Id : Uid.Qualified with type t = id)
+    ctx
+    ppf
+    (s : id) =
+  let qualified = Format.asprintf "%a" (format_qualified (module Id) ctx) s in
+  match String.rindex_opt qualified '.' with
+  | None -> Format.fprintf ppf "$J_%s" qualified
+  | Some i ->
+    Format.fprintf ppf "%s$J_%s"
+      (String.sub qualified 0 (i + 1))
+      (String.sub qualified (i + 1) (String.length qualified - i - 1))
+
+let rec format_json ctx ppf (typ : typ) : unit =
+  let fmt = format_json ctx in
+  match Mark.remove typ with
+  | TLit TUnit -> Format.pp_print_string ppf "R.J.unit"
+  | TLit TBool -> Format.pp_print_string ppf "R.J.bool"
+  | TLit TInt -> Format.pp_print_string ppf "R.J.int"
+  | TLit TMoney -> Format.pp_print_string ppf "R.J.money"
+  | TLit TRat -> Format.pp_print_string ppf "R.J.dec"
+  | TLit TDate -> Format.pp_print_string ppf "R.J.date"
+  | TLit TDuration -> Format.pp_print_string ppf "R.J.dur"
+  | TLit TPos -> Format.pp_print_string ppf "R.J.pos"
+  | TTuple ts -> Format.fprintf ppf "R.J.tuple([%a])" (pp_list fmt) ts
+  | TArray t -> Format.fprintf ppf "R.J.list(%a)" fmt t
+  | TOption t -> Format.fprintf ppf "R.J.option(%a)" fmt t
+  | TDefault t -> fmt ppf t
+  | TStruct s -> format_json_name (module StructName) ctx ppf s
+  | TEnum e when not (is_option e) ->
+    format_json_name (module EnumName) ctx ppf e
+  | TAbstract _ -> Format.pp_print_string ppf "R.J.external"
+  | TArrow _ -> Format.pp_print_string ppf "R.J.fun"
+  | TEnum _ | TVar _ | TForAll _ | TClosureEnv -> Format.pp_print_string ppf "R.J.any"
+  | TError -> assert false
+
+(** Types of the variables in scope, for the values of trace elements. *)
+let var_types : typ VarName.Map.t ref = ref VarName.Map.empty
+
+let add_var_type v t = var_types := VarName.Map.add v t !var_types
+
 (* {1 Expressions} *)
 
 (** Bigint values are written as [BigInt(...)] calls rather than [123n]
@@ -231,7 +303,6 @@ let constructor_index ctx enum cons =
     (EnumConstructor.Map.bindings
        (EnumName.Map.find enum ctx.decl_ctx.ctx_enums))
 
-let is_option e = EnumName.equal e ConstantNames.option_enum
 let rounding = function
   | Runtime.RoundUp -> "R.DateRounding.RoundUp"
   | Runtime.RoundDown -> "R.DateRounding.RoundDown"
@@ -480,7 +551,16 @@ let rec format_stmt ctx ppf ((s, pos) : stmt Mark.pos) : unit =
         Format.fprintf ppf "%a@]@,}" (format_block ctx) case.case_block)
       (List.combine switch_cases tags)
   | SReturn e -> Format.fprintf ppf "@,return %a;" fe e
-  | SBeginTrace _ | SEndTrace _ -> ()
+  | SBeginTrace t -> Format.fprintf ppf "@,R.beginTrace(%s);" (js_string (trace_head t))
+  | SEndTrace { ret_var = None } -> Format.fprintf ppf "@,R.endTrace();"
+  | SEndTrace { ret_var = Some v } -> (
+    match VarName.Map.find_opt v !var_types with
+    | Some t ->
+      Format.fprintf ppf "@,R.endTrace(%a(%a));" (format_json ctx) t
+        VarName.format v
+    | None ->
+      (* Variables of type unit are not declared *)
+      Format.fprintf ppf "@,R.endTrace(\"{}\");")
   | SSpecialOp _ -> .
 
 and format_block ctx ppf (b : block) =
@@ -502,12 +582,14 @@ and format_locals ctx ppf (b : block) =
       | Some ty' when ty' = ty -> ()
       | Some _ -> Hashtbl.replace by_name name "any")
     (collect_locals b);
+  List.iter (fun (v, t) -> add_var_type v t) (collect_locals b);
   List.iter
     (fun name ->
       Format.fprintf ppf "@,let %s!: %s;" name (Hashtbl.find by_name name))
     (List.rev !order)
 
 and format_params ctx ppf params =
+  List.iter (fun (v, t) -> add_var_type (Mark.remove v) t) params;
   pp_list
     (fun ppf (v, t) ->
       Format.fprintf ppf "%a: %a" VarName.format (Mark.remove v)
@@ -547,7 +629,17 @@ let format_decls (type_ordering : TypeIdent.t list) ppf ctx =
             List.iter (fun (f, t) ->
                 Format.fprintf ppf "@,readonly %a: %a;" StructField.format f
                   (format_typ ctx) t))
-          fields
+          fields;
+        if tracing () then
+          Format.fprintf ppf "@[<v 2>export const %a = R.J.struct(() => [%a@]@,]);@,"
+            (format_json_name (module StructName) ctx) s
+            (fun ppf ->
+              List.iter (fun (f, t) ->
+                  Format.fprintf ppf "@,[%s, %s, %a],"
+                    (js_string (Format.asprintf "%a" StructField.format f))
+                    (js_string (Format.asprintf "%a" StructField.format_original f))
+                    (format_json ctx) t))
+            fields
       | TypeIdent.Enum e when EnumName.path e = [] && not (is_option e) ->
         let conss =
           EnumConstructor.Map.bindings (EnumName.Map.find e ctx.decl_ctx.ctx_enums)
@@ -565,7 +657,19 @@ let format_decls (type_ordering : TypeIdent.t list) ppf ctx =
                 Format.fprintf ppf "@,%a: (v: %a): %a => R.inj(%s, v, %d),"
                   EnumConstructor.format c (format_typ ctx) t EnumName.format e
                   (tag c) i))
-          conss
+          conss;
+        if tracing () then
+          Format.fprintf ppf "@[<v 2>export const %a = R.J.enum(() => ({%a@]@,}));@,"
+            (format_json_name (module EnumName) ctx) e
+            (fun ppf ->
+              List.iter (fun (c, t) ->
+                  Format.fprintf ppf "@,%s: [%s, %a]," (tag c)
+                    (js_string (Format.asprintf "%a" EnumConstructor.format_original c))
+                    (fun ppf -> function
+                      | TLit TUnit, _ -> Format.pp_print_string ppf "null"
+                      | t -> format_json ctx ppf t)
+                    t))
+            conss
       | TypeIdent.Abstract t when AbstractType.path t = [] ->
         Format.fprintf ppf "@,export type %a = unknown@," AbstractType.format t;
         if Global.options.gen_external then
@@ -582,6 +686,7 @@ let format_decls (type_ordering : TypeIdent.t list) ppf ctx =
 
 let format_code_item ctx ppf = function
   | SVar { var; expr; typ; _ } ->
+    add_var_type var typ;
     Format.fprintf ppf "@,export const %a: %a = %a;@," VarName.format var
       (format_typ ctx) typ (format_expr ctx) expr
   | SScope { scope_body_var_defs = Some _; _ } ->
@@ -600,9 +705,24 @@ let format_tests ctx ppf (p : program) =
      @[<v 2>export const __tests: Record<string, () => unknown> = {";
   List.iter
     (fun (name, var, block) ->
-      Format.fprintf ppf "@,@[<v 2>%s: () => {%a%a@,return %a;@]@,},"
+      let begin_trace ppf () =
+        if tracing () then
+          Format.fprintf ppf "@,R.beginTrace(%s);"
+            (js_string
+               (trace_head (ScopeCall name, Mark.get (ScopeName.get_info name))))
+      in
+      let end_trace ppf () =
+        if tracing () then
+          match VarName.Map.find_opt var !var_types with
+          | Some t ->
+            Format.fprintf ppf "@,R.endTrace(%a(%a));" (format_json ctx) t
+              VarName.format var
+          | None -> Format.fprintf ppf "@,R.endTrace();"
+      in
+      Format.fprintf ppf "@,@[<v 2>%s: () => {%a%a%a%a@,return %a;@]@,},"
         (js_string (ScopeName.original_base name))
-        (format_locals ctx) block (format_block ctx) block VarName.format var)
+        (format_locals ctx) block begin_trace () (format_block ctx) block
+        end_trace () VarName.format var)
     tests;
   Format.fprintf ppf "@]@,}@,"
 
@@ -616,6 +736,7 @@ let format_program
     type_ordering =
   Hashtbl.reset positions;
   positions_order := [];
+  var_types := VarName.Map.empty;
   let body = Buffer.create 4096 in
   let bppf = Format.formatter_of_buffer body in
   Format.pp_set_geometry bppf ~max_indent:999_990 ~margin:1_000_000;
