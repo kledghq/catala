@@ -1214,6 +1214,72 @@ module Commands = struct
         $ Cli.Flags.closure_conversion
         $ Cli.Flags.split_threshold)
 
+  let typescript
+      options
+      includes
+      stdlib
+      output
+      optimize
+      check_invariants
+      autotest
+      runtime_module
+      import_ext =
+    let prg, type_ordering, _ren_ctx =
+      Passes.scalc options ~includes ~stdlib ~optimize ~check_invariants
+        ~autotest ~closure_conversion:false ~keep_special_ops:false
+        ~dead_value_assignment:false ~no_struct_literals:false
+        ~keep_module_names:false ~monomorphize_types:false
+        ~renaming:(Some Scalc.To_typescript.renaming)
+        ~lift_pos:(Some Scalc.To_typescript.op_needs_pos) ~split_threshold:None
+        ~split_scope_var_defs:false
+    in
+    Message.debug "Compiling program into TypeScript...";
+    get_output_format options output
+      ~ext:(if Global.options.gen_external then "template.ts" else "ts")
+    @@ fun output_file ppf ->
+    Scalc.To_typescript.format_program ?runtime_module ?import_ext ppf prg
+      type_ordering;
+    if Global.options.gen_external then
+      Option.iter
+        (Message.result "Generated template external implementations:@ %a"
+           File.format)
+        output_file
+
+  let typescript_cmd =
+    let runtime_module =
+      Arg.(
+        value
+        & opt (some string) None
+        & info ["runtime"] ~docv:"MODULE"
+            ~doc:
+              ("Import path of the TypeScript runtime (default "
+              ^ Scalc.To_typescript.default_runtime_module
+              ^ ")."))
+    in
+    let import_ext =
+      Arg.(
+        value
+        & opt (some string) None
+        & info ["import-ext"] ~docv:"EXT"
+            ~doc:
+              "Extension of relative module imports (default $(b,.js), as Node \
+               needs; use an empty string for bundlers).")
+    in
+    Cmd.v
+      (Cmd.info "typescript" ~man:Cli.man_base
+         ~doc:"Generates a TypeScript translation of the Catala program.")
+      Term.(
+        const typescript
+        $ global_options
+        $ Cli.Flags.include_dirs
+        $ Cli.Flags.stdlib_dir
+        $ Cli.Flags.output
+        $ Cli.Flags.optimize
+        $ Cli.Flags.check_invariants
+        $ Cli.Flags.autotest
+        $ runtime_module
+        $ import_ext)
+
   let c
       options
       includes
@@ -1411,6 +1477,7 @@ module Commands = struct
       ocaml_cmd;
       python_cmd;
       java_cmd;
+      typescript_cmd;
       c_cmd;
       latex_cmd;
       html_cmd;
