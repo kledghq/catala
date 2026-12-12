@@ -1,0 +1,91 @@
+name: publish-typescript-runtime
+
+# Publishes the TypeScript runtime (runtimes/typescript) to npm as
+# @kledg/catala-runtime when a tag `runtime-vX.Y.Z` is pushed. The sources
+# keep the upstream name (@catala-lang/catala-runtime); only the published
+# package is renamed. Code generated for it is compiled with
+# `catala typescript --runtime @kledg/catala-runtime`.
+#
+# Publishing uses npm trusted publishing (OIDC): no npm token is stored. The
+# package's settings on npmjs.com must list this repository and this workflow
+# file as its trusted publisher.
+
+on:
+  push:
+    tags:
+      - "runtime-v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and pack without publishing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: runtimes/typescript
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Version from the tag
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            v="${GITHUB_REF_NAME#runtime-v}"
+          else
+            v="$(node -p 'require("./package.json").version')"
+          fi
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' ||
+            { echo "Bad version: $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Set the published name and metadata
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            p.name = "@kledg/catala-runtime";
+            p.version = process.env.VERSION;
+            p.repository = {
+              type: "git",
+              url: "git+https://github.com/kledghq/catala.git",
+              directory: "runtimes/typescript",
+            };
+            p.homepage = "https://github.com/kledghq/catala/tree/master/runtimes/typescript";
+            p.publishConfig = { access: "public", provenance: true };
+            fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n");
+          '
+          cat package.json
+
+      - name: Build
+        run: |
+          npm install --no-save --no-package-lock typescript@6.0.3
+          npx tsc -p .
+
+      - name: Check the package
+        run: |
+          npm pack --dry-run
+          node --input-type=module -e '
+            const R = await import(process.cwd() + "/dist/index.js");
+            const d = R.Decimal.of("1/3");
+            if (R.compareRat(R.addRat(d, d), R.Decimal.of("2/3")) !== 0) process.exit(1);
+            console.log("runtime loads");
+          '
+
+      - name: Publish
+        if: github.ref_type == 'tag' || inputs.dry_run == false
+        run: npm publish
