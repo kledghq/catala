@@ -176,14 +176,15 @@ export type ErrorKind =
   | 'DateError'
   | 'Impossible'
 
-const ERROR_MESSAGES: Record<ErrorKind, string> = {
-  AssertionFailed: 'an assertion does not hold',
-  NoValue: 'no computation with valid conditions found',
-  Conflict: 'two or more concurring valid computations',
-  DivisionByZero: 'division by zero',
+/** The messages of the OCaml runtime, for errors raised without a note. */
+export const ERROR_MESSAGES: Readonly<Record<ErrorKind, string>> = {
+  AssertionFailed: "an assertion doesn't hold",
+  NoValue: 'no applicable rule to define this variable in this situation',
+  Conflict: 'conflict between multiple valid consequences for assigning the same variable',
+  DivisionByZero: 'a value is being used as denominator in a division and it computed to zero',
   ListEmpty: 'the list was empty',
   NotSameLength: 'traversing multiple lists of different lengths',
-  UncomparableValues: 'comparing values that cannot be compared',
+  UncomparableValues: 'attempting to compare values with uncomparable types',
   DateError: 'date computation error',
   Impossible: '"impossible" computation reached',
 }

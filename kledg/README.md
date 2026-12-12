@@ -48,9 +48,32 @@ State on 2026-12-12: 213 of 213 tests pass. A planted bug in the runtime's
 rational addition makes 2 of the 7 `dec` and `arithmetic` tests fail, so the
 check is effective.
 
+## Execution traces
+
+With `--trace`, the generated code records the execution trace that the
+interpreter prints with `--trace --trace-format=json`, and `run-tests.js
+--trace` (or `clerk run --backend typescript --trace`) prints it. The static
+part of each element is serialized at compile time by the OCaml runtime's own
+printer; values are serialized by functions generated from their types.
+
+```sh
+kledg/in-dev-image.sh kledg/compare-traces.sh
+```
+
+compares the traces of `tests/trace` (the scopes of `tests/trace/bad` are made
+test scopes in a copy) with the OCaml backend's and the interpreter's. On
+2026-12-12, 9 of the 10 scopes match one of them exactly. The last one,
+`bit_of_everything`, has the interpreter's structure but no function values
+(see below), and one `let` position as the OCaml backend reports it. The two
+references also disagree with each other: compiled code reports some positions
+and values differently, the OCaml backend orders exceptions with the same
+label differently, and it does not evaluate the right operand of a `or` whose
+left one is true.
+
 ## Known gaps
 
-- Execution traces are not supported.
+- Trace elements whose value is a function carry no value: Scalc drops it
+  (the Python and Java backends do the same).
 - JSON input is supported for values of external types only (each external
   module exports `<Type>FromJson`); the runtime compares external values with
   `===` on strings, by content on Maps, or through the `R.EQUAL` / `R.COMPARE`

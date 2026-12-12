@@ -30,7 +30,7 @@ let catala_flags_typescript = Var.make_vector "CATALA_FLAGS_TYPESCRIPT"
 let tsc = Var.make_scalar "TSC"
 let node = Var.make_scalar "NODE"
 let runtime_package = "@catala-lang/catala-runtime"
-let runtime_modules = ["index"; "runtime"; "dates"; "run-tests"]
+let runtime_modules = ["index"; "runtime"; "dates"; "trace"; "run-tests"]
 
 module Spec : Sig.Spec = struct
   open Var
@@ -193,7 +193,7 @@ module Spec : Sig.Spec = struct
       ~config:_
       ~var_bindings
       ~test
-      ~trace:_
+      ~trace
       ?scope
       ?quiet
       src =
@@ -205,6 +205,7 @@ module Spec : Sig.Spec = struct
           tdir / Filename.basename tdir -.- "js";
         ]
       @ (if test && not Global.options.debug then ["--test"] else [])
+      @ (if trace then ["--trace"] else [])
       @ Option.to_list scope
     in
     Message.debug "Executing artifact: '%s'..." (String.concat " " cmd);
