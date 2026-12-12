@@ -146,7 +146,7 @@ let runtest_out =
         ~doc:"Write the test outcome to file $(b,OUTFILE) instead of stdout.")
 
 (* Todo: this should be extensible with the registration of new backends *)
-type backend = [ `C | `Interpret | `OCaml | `Python | `Java ]
+type backend = [ `C | `Interpret | `OCaml | `Python | `Java | `TypeScript ]
 
 let backend_name = function
   | `Interpret -> "interpret"
@@ -154,8 +154,9 @@ let backend_name = function
   | `C -> "c"
   | `Python -> "python"
   | `Java -> "java"
+  | `TypeScript -> "typescript"
 
-let all_backends = [`C; `Interpret; `OCaml; `Python; `Java]
+let all_backends = [`C; `Interpret; `OCaml; `Python; `Java; `TypeScript]
 
 let backends =
   let bklist =

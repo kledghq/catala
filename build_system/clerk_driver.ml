@@ -82,6 +82,7 @@ let backend_to_config = function
   | `C -> Clerk_backend.C.T
   | `Python -> Clerk_backend.Python.T
   | `Java -> Clerk_backend.Java.T
+  | `TypeScript -> Clerk_backend.TypeScript.T
 
 let backends_to_config bks =
   List.sort_uniq Stdlib.compare (List.map backend_to_config bks)
@@ -119,7 +120,7 @@ let linking_command ~build_dir ~backend ~info item target =
     in
     Var.expr_to_list ~var_bindings
       (List.map (fun w -> Nj.Expr.Word w) rule.Config.commandline)
-  | (`OCaml | `Python | `C | `Java) as bk ->
+  | (`OCaml | `Python | `C | `Java | `TypeScript) as bk ->
     let module B = (val Clerk_backend.get (backend_to_config bk)) in
     B.linking_command ~build_dir ~var_bindings link_deps item target
 
@@ -198,6 +199,7 @@ let config_backend = function
   | Clerk_backend.C.T -> `C
   | Clerk_backend.Python.T -> `Python
   | Clerk_backend.Java.T -> `Java
+  | Clerk_backend.TypeScript.T -> `TypeScript
   | _ -> invalid_arg __FUNCTION__
 
 let obj_target ~build_dir:_ ~backend item =
@@ -221,6 +223,7 @@ let make_target ~build_dir ~backend ?(main_exec = false) ?force_ext item =
     | `Java when item.is_stdlib ->
       (dir / "java" / "catala" / "stdlib" / base) -.- "class"
     | `Java -> (dir / "java" / base) -.- "class"
+    | `TypeScript -> (dir / "typescript" / base) -.- "ts"
     | `Custom rule ->
       (dir / rule_subdir rule / base) -.- List.hd rule.Config.in_exts
   in
@@ -612,7 +615,8 @@ let ninja_run_targets
     items
     info
     { clerk_targets; modules; directories; source_files; direct_targets } :
-    (Scan.item * [< `Interpret | `OCaml | `C | `Python | `Java ]) list
+    (Scan.item * [< `Interpret | `OCaml | `C | `Python | `Java | `TypeScript ])
+    list
     * Nj.Expr.t =
   let build_dir = config.Cli.file.global.build_dir in
   let item_exec_target ?backends:explicit_backends it =
@@ -957,7 +961,7 @@ let run_targets
       let code, lines = Clerk_cli.run_command_line ~quiet cmd in
       if code <> 0 && quiet then List.iter print_endline lines;
       test_target, if test then count_success item lines else code, 0
-    | (`C | `OCaml | `Python | `Java) as backend -> (
+    | (`C | `OCaml | `Python | `Java | `TypeScript) as backend -> (
       let link_cmd = linking_command ~build_dir ~backend ~info in
       let cmd = link_cmd item target in
       if cmd <> [] then (
@@ -1262,7 +1266,8 @@ let clean_cmd =
 let test_cmd =
   let run
       (config, target_args)
-      (backends : [ `Interpret | `OCaml | `C | `Python | `Java ] list)
+      (backends :
+        [ `Interpret | `OCaml | `C | `Python | `Java | `TypeScript ] list)
       (reset_test_outputs : bool)
       verbosity
       (report_format : [ `Terminal | `JUnitXML | `VSCodeJSON ])
