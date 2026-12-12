@@ -1230,8 +1230,8 @@ module Commands = struct
         ~dead_value_assignment:false ~no_struct_literals:false
         ~keep_module_names:false ~monomorphize_types:false
         ~renaming:(Some Scalc.To_typescript.renaming)
-        ~lift_pos:(Some Scalc.To_typescript.op_needs_pos)
-        ~split_threshold:None ~split_scope_var_defs:false
+        ~lift_pos:(Some Scalc.To_typescript.op_needs_pos) ~split_threshold:None
+        ~split_scope_var_defs:false
     in
     Message.debug "Compiling program into TypeScript...";
     get_output_format options output
@@ -1262,8 +1262,8 @@ module Commands = struct
         & opt (some string) None
         & info ["import-ext"] ~docv:"EXT"
             ~doc:
-              "Extension of relative module imports (default $(b,.js), as \
-               Node needs; use an empty string for bundlers).")
+              "Extension of relative module imports (default $(b,.js), as Node \
+               needs; use an empty string for bundlers).")
     in
     Cmd.v
       (Cmd.info "typescript" ~man:Cli.man_base

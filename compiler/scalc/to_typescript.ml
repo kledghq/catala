@@ -13,10 +13,9 @@
    License for the specific language governing permissions and limitations under
    the License. *)
 
-(** Translates the statement calculus into typed TypeScript, which runs on
-    the runtime in [runtimes/typescript]. Integers and money are [bigint]
-    (money in cents) and decimals exact rationals, so no value is ever
-    truncated. *)
+(** Translates the statement calculus into typed TypeScript, which runs on the
+    runtime in [runtimes/typescript]. Integers and money are [bigint] (money in
+    cents) and decimals exact rationals, so no value is ever truncated. *)
 
 open Catala_utils
 open Shared_ast
@@ -27,21 +26,92 @@ module Runtime = Catala_runtime
 
 let ts_keywords =
   [
-    "break"; "case"; "catch"; "class"; "const"; "continue"; "debugger";
-    "default"; "delete"; "do"; "else"; "enum"; "export"; "extends"; "false";
-    "finally"; "for"; "function"; "if"; "import"; "in"; "instanceof"; "new";
-    "null"; "return"; "super"; "switch"; "this"; "throw"; "true"; "try";
-    "typeof"; "var"; "void"; "while"; "with"; "as"; "implements"; "interface";
-    "let"; "package"; "private"; "protected"; "public"; "static"; "yield";
-    "any"; "boolean"; "constructor"; "declare"; "get"; "module"; "require";
-    "number"; "set"; "string"; "symbol"; "type"; "from"; "of"; "await";
-    "async"; "undefined"; "arguments"; "eval"; "Object"; "Array"; "Error";
-    "Function"; "Date"; "Math"; "JSON"; "Number"; "String"; "Boolean";
-    "BigInt"; "Promise"; "Map"; "Set"; "Symbol"; "R"; "__tests";
+    "break";
+    "case";
+    "catch";
+    "class";
+    "const";
+    "continue";
+    "debugger";
+    "default";
+    "delete";
+    "do";
+    "else";
+    "enum";
+    "export";
+    "extends";
+    "false";
+    "finally";
+    "for";
+    "function";
+    "if";
+    "import";
+    "in";
+    "instanceof";
+    "new";
+    "null";
+    "return";
+    "super";
+    "switch";
+    "this";
+    "throw";
+    "true";
+    "try";
+    "typeof";
+    "var";
+    "void";
+    "while";
+    "with";
+    "as";
+    "implements";
+    "interface";
+    "let";
+    "package";
+    "private";
+    "protected";
+    "public";
+    "static";
+    "yield";
+    "any";
+    "boolean";
+    "constructor";
+    "declare";
+    "get";
+    "module";
+    "require";
+    "number";
+    "set";
+    "string";
+    "symbol";
+    "type";
+    "from";
+    "of";
+    "await";
+    "async";
+    "undefined";
+    "arguments";
+    "eval";
+    "Object";
+    "Array";
+    "Error";
+    "Function";
+    "Date";
+    "Math";
+    "JSON";
+    "Number";
+    "String";
+    "Boolean";
+    "BigInt";
+    "Promise";
+    "Map";
+    "Set";
+    "Symbol";
+    "R";
+    "__tests";
   ]
 
-(** Like [String.to_camel_case], but an underscore between two digits is
-    kept: [cgi_287_2026] gives [Cgi287_2026], not [Cgi2872026]. *)
+(** Like [String.to_camel_case], but an underscore between two digits is kept:
+    [cgi_287_2026] gives [Cgi287_2026], not [Cgi2872026]. *)
 let camel s =
   let s = String.to_id s in
   let n = String.length s in
@@ -50,15 +120,18 @@ let camel s =
   let digit c = c >= '0' && c <= '9' in
   String.iteri
     (fun i c ->
-      if c = '_' then (
+      if c = '_' then
         if
-          Buffer.length out > 0 && i < n - 1 && digit s.[i - 1] && digit s.[i + 1]
+          Buffer.length out > 0
+          && i < n - 1
+          && digit s.[i - 1]
+          && digit s.[i + 1]
         then Buffer.add_char out '_'
-        else up := true)
-      else (
+        else up := true
+      else
         let c = if c = '-' then '_' else c in
         Buffer.add_char out (if !up then Char.uppercase_ascii c else c);
-        up := false))
+        up := false)
     s;
   Buffer.contents out
 
@@ -72,8 +145,8 @@ let renaming =
     ~prefix_module:false ~modnames_conflict:false ~f_var:lower_camel
     ~f_field:lower_camel ~f_struct:camel ~f_enum:camel ~f_constr:camel
 
-(** Which operators get their source position as first argument. Comparisons
-    on numbers, booleans and dates cannot fail, so they do not need one. *)
+(** Which operators get their source position as first argument. Comparisons on
+    numbers, booleans and dates cannot fail, so they do not need one. *)
 let op_needs_pos (type a) (op : a Op.t) ty =
   match op with
   | Div_int_int | Div_rat_rat | Div_mon_mon | Div_mon_int | Div_mon_rat
@@ -130,10 +203,11 @@ let format_qualified
 
 let format_struct = format_qualified (module StructName)
 
-(** The decoder an external module exports for one of its types:
-    [Text] gives [TextFromJson]. *)
+(** The decoder an external module exports for one of its types: [Text] gives
+    [TextFromJson]. *)
 let format_from_json ctx ppf t =
   Format.fprintf ppf "%aFromJson" (format_qualified (module AbstractType) ctx) t
+
 let format_enum = format_qualified (module EnumName)
 
 (* {1 Source positions}
@@ -260,7 +334,8 @@ let rec format_json ctx ppf (typ : typ) : unit =
     format_json_name (module EnumName) ctx ppf e
   | TAbstract _ -> Format.pp_print_string ppf "R.J.external"
   | TArrow _ -> Format.pp_print_string ppf "R.J.fun"
-  | TEnum _ | TVar _ | TForAll _ | TClosureEnv -> Format.pp_print_string ppf "R.J.any"
+  | TEnum _ | TVar _ | TForAll _ | TClosureEnv ->
+    Format.pp_print_string ppf "R.J.any"
   | TError -> assert false
 
 (** Types of the variables in scope, for the values of trace elements. *)
@@ -271,8 +346,8 @@ let add_var_type v t = var_types := VarName.Map.add v t !var_types
 (* {1 Expressions} *)
 
 (** Bigint values are written as [BigInt(...)] calls rather than [123n]
-    literals, which TypeScript rejects below target ES2020. Values beyond
-    2^53 go through a string so that no precision is lost. *)
+    literals, which TypeScript rejects below target ES2020. Values beyond 2^53
+    go through a string so that no precision is lost. *)
 let format_bigint ppf i =
   let s = Runtime.integer_to_string i in
   if String.length s <= 15 then Format.fprintf ppf "BigInt(%s)" s
@@ -313,9 +388,7 @@ let last_typ tys =
 
 let rec format_expr ctx ppf (e : expr) : unit =
   let fe = format_expr ctx in
-  let call name args =
-    Format.fprintf ppf "%s(%a)" name (pp_list fe) args
-  in
+  let call name args = Format.fprintf ppf "%s(%a)" name (pp_list fe) args in
   match Mark.remove e with
   | EVar v -> VarName.format ppf v
   | EFunc f -> FuncName.format ppf f
@@ -331,7 +404,9 @@ let rec format_expr ctx ppf (e : expr) : unit =
     (* [[a, b] as const[0]] would parse [const[0]] as a type *)
     Format.fprintf ppf "(%a)[%d]" fe e1 index
   | ETupleAccess { e1; index; _ } -> Format.fprintf ppf "%a[%d]" fe e1 index
-  | EInj { cons; name; _ } when is_option name && EnumConstructor.equal cons ConstantNames.none_constr ->
+  | EInj { cons; name; _ }
+    when is_option name && EnumConstructor.equal cons ConstantNames.none_constr
+    ->
     Format.pp_print_string ppf "R.absent"
   | EInj { e1; cons; name; _ } when is_option name ->
     ignore cons;
@@ -347,8 +422,7 @@ let rec format_expr ctx ppf (e : expr) : unit =
   | EExternal { modname; name } ->
     Format.fprintf ppf "%a.%s" VarName.format (Mark.remove modname)
       (Mark.remove name)
-  | EApp { f; args; _ } ->
-    Format.fprintf ppf "%a(%a)" fe f (pp_list fe) args
+  | EApp { f; args; _ } -> Format.fprintf ppf "%a(%a)" fe f (pp_list fe) args
   | EAppOp { op = op, _; args; tys } -> (
     let bin s = function
       | [a; b] -> Format.fprintf ppf "(%a %s %a)" fe a s fe b
@@ -444,7 +518,8 @@ let rec format_expr ctx ppf (e : expr) : unit =
         "The TypeScript backend reads JSON values of external types only"
     | _ ->
       Message.error ~internal:true "TypeScript backend: unexpected operator %a"
-        (Print.operator ~debug:true) op)
+        (Print.operator ~debug:true)
+        op)
 
 (* {1 Statements}
 
@@ -471,8 +546,7 @@ let collect_locals (b : block) : (VarName.t * typ) list =
       | _ -> add (Mark.remove name) typ)
     | SInnerFuncDef { name; func } ->
       add (Mark.remove name)
-        ( TArrow (List.map snd func.func_params, func.func_return_typ),
-          pos )
+        (TArrow (List.map snd func.func_params, func.func_return_typ), pos)
     | SIfThenElse { then_block; else_block; _ } ->
       block then_block;
       block else_block
@@ -518,14 +592,15 @@ let rec format_stmt ctx ppf ((s, pos) : stmt Mark.pos) : unit =
     | _, Some m ->
       Format.fprintf ppf "@,R.error(%a, %a, %s);" format_error_kind error fe
         pos_expr (js_string m))
-  | SIfThenElse { if_expr; then_block; else_block } ->
-    Format.fprintf ppf "@,@[<v 2>if (%a) {%a@]@,}" fe if_expr
-      (format_block ctx) then_block;
+  | SIfThenElse { if_expr; then_block; else_block } -> (
+    Format.fprintf ppf "@,@[<v 2>if (%a) {%a@]@,}" fe if_expr (format_block ctx)
+      then_block;
     (* An else branch that only "returns" unit means "carry on": assertions
        compile to [if failed then error else return ()]. *)
-    (match else_block with
-    | [] | [(SReturn (ELit LUnit, _), _)] | [(SLocalDef { expr = ELit LUnit, _; _ }, _)]
-      ->
+    match else_block with
+    | []
+    | [(SReturn (ELit LUnit, _), _)]
+    | [(SLocalDef { expr = ELit LUnit, _; _ }, _)] ->
       ()
     | _ ->
       Format.fprintf ppf "@[<v 2> else {%a@]@,}" (format_block ctx) else_block)
@@ -551,7 +626,8 @@ let rec format_stmt ctx ppf ((s, pos) : stmt Mark.pos) : unit =
         Format.fprintf ppf "%a@]@,}" (format_block ctx) case.case_block)
       (List.combine switch_cases tags)
   | SReturn e -> Format.fprintf ppf "@,return %a;" fe e
-  | SBeginTrace t -> Format.fprintf ppf "@,R.beginTrace(%s);" (js_string (trace_head t))
+  | SBeginTrace t ->
+    Format.fprintf ppf "@,R.beginTrace(%s);" (js_string (trace_head t))
   | SEndTrace { ret_var = None } -> Format.fprintf ppf "@,R.endTrace();"
   | SEndTrace { ret_var = Some v } -> (
     match VarName.Map.find_opt v !var_types with
@@ -563,8 +639,7 @@ let rec format_stmt ctx ppf ((s, pos) : stmt Mark.pos) : unit =
       Format.fprintf ppf "@,R.endTrace(\"{}\");")
   | SSpecialOp _ -> .
 
-and format_block ctx ppf (b : block) =
-  List.iter (format_stmt ctx ppf) b
+and format_block ctx ppf (b : block) = List.iter (format_stmt ctx ppf) b
 
 and format_locals ctx ppf (b : block) =
   (* Distinct variables may print with the same name when their scopes do not
@@ -621,7 +696,8 @@ let format_decls (type_ordering : TypeIdent.t list) ppf ctx =
     (function
       | TypeIdent.Struct s when StructName.path s = [] ->
         let fields =
-          StructField.Map.bindings (StructName.Map.find s ctx.decl_ctx.ctx_structs)
+          StructField.Map.bindings
+            (StructName.Map.find s ctx.decl_ctx.ctx_structs)
         in
         Format.fprintf ppf "@,@[<v 2>export interface %a {%a@]@,}@,"
           StructName.format s
@@ -631,24 +707,29 @@ let format_decls (type_ordering : TypeIdent.t list) ppf ctx =
                   (format_typ ctx) t))
           fields;
         if tracing () then
-          Format.fprintf ppf "@[<v 2>export const %a = R.J.struct(() => [%a@]@,]);@,"
-            (format_json_name (module StructName) ctx) s
+          Format.fprintf ppf
+            "@[<v 2>export const %a = R.J.struct(() => [%a@]@,]);@,"
+            (format_json_name (module StructName) ctx)
+            s
             (fun ppf ->
               List.iter (fun (f, t) ->
                   Format.fprintf ppf "@,[%s, %s, %a],"
                     (js_string (Format.asprintf "%a" StructField.format f))
-                    (js_string (Format.asprintf "%a" StructField.format_original f))
+                    (js_string
+                       (Format.asprintf "%a" StructField.format_original f))
                     (format_json ctx) t))
             fields
       | TypeIdent.Enum e when EnumName.path e = [] && not (is_option e) ->
         let conss =
-          EnumConstructor.Map.bindings (EnumName.Map.find e ctx.decl_ctx.ctx_enums)
+          EnumConstructor.Map.bindings
+            (EnumName.Map.find e ctx.decl_ctx.ctx_enums)
         in
         let tag c = js_string (Format.asprintf "%a" EnumConstructor.format c) in
         Format.fprintf ppf "@,@[<v 2>export type %a =%a;@]@," EnumName.format e
           (fun ppf ->
             List.iter (fun (c, t) ->
-                Format.fprintf ppf "@,| R.Enum<%s, %a>" (tag c) (format_typ ctx) t))
+                Format.fprintf ppf "@,| R.Enum<%s, %a>" (tag c) (format_typ ctx)
+                  t))
           conss;
         Format.fprintf ppf "@[<v 2>export const %a = {%a@]@,} as const@,"
           EnumName.format e
@@ -659,12 +740,15 @@ let format_decls (type_ordering : TypeIdent.t list) ppf ctx =
                   (tag c) i))
           conss;
         if tracing () then
-          Format.fprintf ppf "@[<v 2>export const %a = R.J.enum(() => ({%a@]@,}));@,"
-            (format_json_name (module EnumName) ctx) e
+          Format.fprintf ppf
+            "@[<v 2>export const %a = R.J.enum(() => ({%a@]@,}));@,"
+            (format_json_name (module EnumName) ctx)
+            e
             (fun ppf ->
               List.iter (fun (c, t) ->
                   Format.fprintf ppf "@,%s: [%s, %a]," (tag c)
-                    (js_string (Format.asprintf "%a" EnumConstructor.format_original c))
+                    (js_string
+                       (Format.asprintf "%a" EnumConstructor.format_original c))
                     (fun ppf -> function
                       | TLit TUnit, _ -> Format.pp_print_string ppf "null"
                       | t -> format_json ctx ppf t)
@@ -674,10 +758,11 @@ let format_decls (type_ordering : TypeIdent.t list) ppf ctx =
         Format.fprintf ppf "@,export type %a = unknown@," AbstractType.format t;
         if Global.options.gen_external then
           Format.fprintf ppf
-            "@,/** Decodes a value of %a written as JSON (test results, \
-             #[json = ...] literals). */@,\
-             @[<v 2>export function %aFromJson(pos: R.SourcePosition, json: string): \
-             %a {@,\
+            "@,\
+             /** Decodes a value of %a written as JSON (test results, #[json = \
+             ...] literals). */@,\
+             @[<v 2>export function %aFromJson(pos: R.SourcePosition, json: \
+             string): %a {@,\
              return R.error(\"Impossible\", pos, \"TODO: decode \" + json);@]@,\
              }@,"
             AbstractType.format t AbstractType.format t AbstractType.format t
@@ -694,14 +779,15 @@ let format_code_item ctx ppf = function
   | SFunc { var; func; _ }
   | SScope { scope_body_var = var; scope_body_func = func; _ } ->
     Format.fprintf ppf "@,@[<v 2>export function %a(%a): %a {%a%a@]@,}@,"
-      FuncName.format var (format_params ctx) func.func_params
-      (format_typ ctx) func.func_return_typ (format_locals ctx) func.func_body
-      (format_block ctx) func.func_body
+      FuncName.format var (format_params ctx) func.func_params (format_typ ctx)
+      func.func_return_typ (format_locals ctx) func.func_body (format_block ctx)
+      func.func_body
 
 let format_tests ctx ppf (p : program) =
   let _closures, tests = p.tests in
   Format.fprintf ppf
-    "@,/** Test scopes: each returns the scope's output. */@,\
+    "@,\
+     /** Test scopes: each returns the scope's output. */@,\
      @[<v 2>export const __tests: Record<string, () => unknown> = {";
   List.iter
     (fun (name, var, block) ->
@@ -750,14 +836,16 @@ let format_program
     Format.fprintf ppf
       "// Template implementation of an external Catala module: replace each@\n\
        // R.error(\"Impossible\", ...) with the implementation, define each@\n\
-       // external type (declared [unknown] here), and rename the file to remove@\n\
+       // external type (declared [unknown] here), and rename the file to \
+       remove@\n\
        // the \".template\" suffix. Other modules import it as ./<Module>.@\n"
   else
     Format.fprintf ppf
       "// This file has been generated by the Catala compiler, do not edit!@\n";
   Format.fprintf ppf
     "/* eslint-disable */@\n\
-     // @@ts-nocheck is not used: the generated code is type checked.@\n@\n\
+     // @@ts-nocheck is not used: the generated code is type checked.@\n\
+     @\n\
      import * as R from %s@\n"
     (js_string runtime_module);
   List.iter

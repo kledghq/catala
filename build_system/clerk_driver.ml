@@ -615,7 +615,8 @@ let ninja_run_targets
     items
     info
     { clerk_targets; modules; directories; source_files; direct_targets } :
-    (Scan.item * [< `Interpret | `OCaml | `C | `Python | `Java | `TypeScript ]) list
+    (Scan.item * [< `Interpret | `OCaml | `C | `Python | `Java | `TypeScript ])
+    list
     * Nj.Expr.t =
   let build_dir = config.Cli.file.global.build_dir in
   let item_exec_target ?backends:explicit_backends it =
@@ -1265,7 +1266,8 @@ let clean_cmd =
 let test_cmd =
   let run
       (config, target_args)
-      (backends : [ `Interpret | `OCaml | `C | `Python | `Java | `TypeScript ] list)
+      (backends :
+        [ `Interpret | `OCaml | `C | `Python | `Java | `TypeScript ] list)
       (reset_test_outputs : bool)
       verbosity
       (report_format : [ `Terminal | `JUnitXML | `VSCodeJSON ])

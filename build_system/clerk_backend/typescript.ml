@@ -83,8 +83,8 @@ module Spec : Sig.Spec = struct
       List.concat_map
         (fun m ->
           [
-            Nj.Expr.Word (pkg / "dist" / m -.- "js");
-            Nj.Expr.Word (pkg / "dist" / m -.- "d.ts");
+            Nj.Expr.Word ((pkg / "dist" / m) -.- "js");
+            Nj.Expr.Word ((pkg / "dist" / m) -.- "d.ts");
           ])
         runtime_modules
     in
@@ -103,7 +103,7 @@ module Spec : Sig.Spec = struct
         ~inputs:[Nj.Expr.Word (src / "tsconfig.json")]
         ~implicit_in:
           (List.map
-             (fun m -> Nj.Expr.Word (src / "src" / m -.- "ts"))
+             (fun m -> Nj.Expr.Word ((src / "src" / m) -.- "ts"))
              runtime_modules)
         ~vars:[Nj.Binding.make Var.dst (pkg / "dist")]
         ~outputs;
@@ -179,7 +179,8 @@ module Spec : Sig.Spec = struct
       (fun it ->
         if not it.Scan.is_stdlib then
           let f = Scan.target_file_name it in
-          copy_in ~src:((build_dir / dirname f / name / basename f) -.- "ts")
+          copy_in
+            ~src:((build_dir / dirname f / name / basename f) -.- "ts")
             ~dir:tdir)
       (link_deps item);
     copy_in ~src:(target -.- "ts") ~dir:tdir;
@@ -189,20 +190,13 @@ module Spec : Sig.Spec = struct
         output_string oc tsconfig);
     Var.get var_bindings tsc @ ["-p"; tdir / "tsconfig.json"]
 
-  let run_artifact
-      ~config:_
-      ~var_bindings
-      ~test
-      ~trace
-      ?scope
-      ?quiet
-      src =
+  let run_artifact ~config:_ ~var_bindings ~test ~trace ?scope ?quiet src =
     let tdir = File.remove_extension src in
     let cmd =
       Var.get var_bindings node
       @ [
           tdir / "node_modules" / runtime_package / "dist" / "run-tests.js";
-          tdir / Filename.basename tdir -.- "js";
+          (tdir / Filename.basename tdir) -.- "js";
         ]
       @ (if test && not Global.options.debug then ["--test"] else [])
       @ (if trace then ["--trace"] else [])

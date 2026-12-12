@@ -13,8 +13,8 @@
    License for the specific language governing permissions and limitations under
    the License. *)
 
-(** TypeScript backend: translates the statement calculus into typed
-    TypeScript (see [runtimes/typescript] for the runtime). *)
+(** TypeScript backend: translates the statement calculus into typed TypeScript
+    (see [runtimes/typescript] for the runtime). *)
 
 open Shared_ast
 
