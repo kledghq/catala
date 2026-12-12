@@ -20,6 +20,11 @@
 open Catala_utils
 open Definitions
 
+val tag_to_runtime : tag -> Catala_runtime.trace_kind
+(** The trace element kind the runtime records for a trace tag. Backends that
+    print traces themselves use it to produce the same JSON as the interpreter
+    and the OCaml runtime. *)
+
 val evaluate_operator :
   decl_ctx ->
   ((((_, _, yes) interpr_kind as 'a), 'm) gexpr -> ('a, 'm) gexpr) ->
