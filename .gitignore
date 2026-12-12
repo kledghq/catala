@@ -23,3 +23,5 @@ build.ninja
 .catleg_secrets.toml
 *.tmp/
 perf.data*
+runtimes/typescript/dist/
+runtimes/typescript/node_modules/
