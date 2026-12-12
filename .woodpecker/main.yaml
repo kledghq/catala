@@ -58,6 +58,7 @@ steps:
       - eval $(opam env)
       - dune build @runtest-js
       - make validate-py-runtime
+      - make validate-ts-runtime
 
   - name: doc
     image: *catala_image
