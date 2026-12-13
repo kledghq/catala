@@ -29,6 +29,14 @@ public class CatalaTrace {
         }
     }
 
+    /** Ends a trace element whose value is a function, printed as
+     * {@code "<function>"}, as the other backends and the interpreter do. */
+    public static void end(CatalaFunction<?, ?> f) {
+        if (CatalaGlobals.tracing()) {
+            instance.get().endFunctionTrace();
+        }
+    }
+
     public static void end() {
         if (CatalaGlobals.tracing()) {
             instance.get().endTrace();
@@ -102,6 +110,13 @@ public class CatalaTrace {
         }
     }
 
+    private void endFunctionTrace() {
+        if (this.currentNode != null) {
+            this.currentNode.isFunction = true;
+        }
+        this.endTrace(null);
+    }
+
     private void endTrace() {
         this.endTrace(null);
     }
@@ -117,6 +132,7 @@ public class CatalaTrace {
         final CatalaPosition pos;
         private final TraceNode parent;
         CatalaValue<?> v;
+        boolean isFunction;
         List<TraceNode> subNodes;
 
         TraceNode(TraceKind kind, CatalaPosition pos, TraceNode parent) {
@@ -139,7 +155,9 @@ public class CatalaTrace {
             sb.append(',');
             sb.append("\"pos\":");
             sb.append(pos.toJSONString().replaceAll("\\s", ""));
-            if (v != null) {
+            if (isFunction) {
+                sb.append(",\"value\":\"<function>\"");
+            } else if (v != null) {
                 sb.append(",\"value\":");
                 sb.append(v.toJSONString().replaceAll("\\s", ""));
             }

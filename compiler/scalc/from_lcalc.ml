@@ -484,9 +484,9 @@ and translate_assignment
            Expr.pos block_expr ),
       ren_ctx )
   | EAppOp { op = Tag t, p; args = [arg]; tys = _ } -> (
-    let s_begin_trace = A.SBeginTrace (t, p), p in
+    let s_begin_trace = A.SBeginTrace (t, Expr.pos arg), p in
     match Expr.ty arg with
-    | TLit TUnit, _ | TArrow _, _ ->
+    | TLit TUnit, _ ->
       let s_block, ren_ctxt = translate_assignment ctxt assign_to arg in
       let s_end_trace = A.SEndTrace { ret_var = None }, p in
       RevBlock.empty +> s_begin_trace ++ s_block +> s_end_trace, ren_ctxt
