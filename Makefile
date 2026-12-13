@@ -65,10 +65,22 @@ publish-runtime-python:
 	$(PY_VENV_ACTIVATE) python3 -m pip install -U twine
 	$(PY_VENV_ACTIVATE) python -m twine upload _build/python-runtime/*
 
-#> dependencies				: Install the Catala OCaml, JS and Git dependencies
-dependencies: dependencies-ocaml dependencies-python
+# The TypeScript compiler, installed next to the TypeScript runtime at the
+# version its package.json pins; TS_ENV puts it first on the PATH, where clerk
+# looks for `tsc` (a `tsc` already on the PATH is used otherwise).
+TS_RUNTIME_DIR = runtimes/typescript
+TS_ENV = PATH="$(CURDIR)/$(TS_RUNTIME_DIR)/node_modules/.bin:$$PATH"
 
-dependencies-with-z3: dependencies-ocaml-with-z3 dependencies-python
+$(TS_RUNTIME_DIR)/node_modules/.bin/tsc: $(TS_RUNTIME_DIR)/package.json
+	npm --prefix $(TS_RUNTIME_DIR) install --no-package-lock
+	touch $@
+
+dependencies-typescript: $(TS_RUNTIME_DIR)/node_modules/.bin/tsc
+
+#> dependencies				: Install the Catala OCaml, JS and Git dependencies
+dependencies: dependencies-ocaml dependencies-python dependencies-typescript
+
+dependencies-with-z3: dependencies-ocaml-with-z3 dependencies-python dependencies-typescript
 
 ##########################################
 # Catala compiler rules
@@ -253,16 +265,17 @@ backend-tests-%: $(CLERK_BIN) $(BACKEND_TESTS)
 	@$(BACKEND_ENV) $(CLERK_BIN) test tests --exe $(CATALA_BIN) --backend $* -c--disable-warnings
 
 backend-tests-python: BACKEND_ENV=$(PY_VENV_ACTIVATE)
+backend-tests-typescript: BACKEND_ENV=$(TS_ENV)
 
 validate-py-runtime: dependencies-python
 	@$(PY_VENV_ACTIVATE) MYPYPATH=$(PWD)/runtimes/python/src/catala: mypy -p catala_runtime
 	@$(PY_VENV_ACTIVATE) PYTHONPATH=$(PWD)/runtimes/python/src/catala: mypy --follow-untyped-imports stdlib/python/*
 
 validate-ts-runtime:
-	@tsc -p runtimes/typescript/tsconfig.json --noEmit
+	@$(TS_ENV) tsc -p $(TS_RUNTIME_DIR)/tsconfig.json --noEmit
 
 backend-tests:
-	@$(PY_VENV_ACTIVATE) $(CLERK_BIN) test tests --exe $(CATALA_BIN) --backend ocaml,c,python,java,typescript -c--disable-warnings
+	@$(PY_VENV_ACTIVATE) $(TS_ENV) $(CLERK_BIN) test tests --exe $(CATALA_BIN) --backend ocaml,c,python,java,typescript -c--disable-warnings
 
 #> test					: Run interpreter tests
 test: .FORCE unit-tests
@@ -289,7 +302,7 @@ testsuite-base: .FORCE $(CLERK_BIN) # implies CATALA_BIN
 
 #> testsuite				: Run interpreter tests over a selection of configurations
 testsuite: unit-tests plugins
-	@$(PY_VENV_ACTIVATE) $(CLERK_TEST) tests --backend all
+	@$(PY_VENV_ACTIVATE) $(TS_ENV) $(CLERK_TEST) tests --backend all
 	$(CLERK_TEST) tests-extra doc
 	$(MAKE) testsuite-base
 
@@ -431,5 +444,5 @@ rebuild-ci-image:
 # Special targets
 ##########################################
 .PHONY: inspect clean all english alltest pygments install build_dev build doc	\
-	format dependencies dependencies-ocaml catala.html help parser-messages	\
+	format dependencies dependencies-ocaml dependencies-typescript catala.html help parser-messages	\
 	plugins website-assets.tar website-assets-base runtimes
