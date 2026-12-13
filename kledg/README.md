@@ -62,18 +62,24 @@ kledg/in-dev-image.sh kledg/compare-traces.sh
 
 compares the traces of `tests/trace` (the scopes of `tests/trace/bad` are made
 test scopes in a copy) with the OCaml backend's and the interpreter's. On
-2026-12-12, 9 of the 10 scopes match one of them exactly. The last one,
-`bit_of_everything`, has the interpreter's structure but no function values
-(see below), and one `let` position as the OCaml backend reports it. The two
-references also disagree with each other: compiled code reports some positions
-and values differently, the OCaml backend orders exceptions with the same
-label differently, and it does not evaluate the right operand of a `or` whose
-left one is true.
+2026-12-13, all 10 scopes match one of them exactly, except that in
+`assertion_inner` the error message has the OCaml runtime's wording ("an
+assertion doesn't hold") where the interpreter says "Assertion failed". The
+two references also disagree with each other: compiled code reports some
+positions and values differently, the OCaml backend orders exceptions with the
+same label differently, and it does not evaluate the right operand of a `or`
+whose left one is true.
+
+Two fixes in Scalc, shared with the Python and Java backends, got
+`bit_of_everything` and `let_in` there: elements whose value is a function now
+carry `"<function>"` (Scalc used to drop the value), and an element's position
+is the traced expression's, as in the interpreter (it differed for `let`). The
+Python trace of `bit_of_everything` now equals the interpreter's too. The Java
+runtime gets a `CatalaTrace.end` for functions; it is not compiled locally
+(the dev image has no JDK), so the upstream CI is its first check.
 
 ## Known gaps
 
-- Trace elements whose value is a function carry no value: Scalc drops it
-  (the Python and Java backends do the same).
 - JSON input is supported for values of external types only (each external
   module exports `<Type>FromJson`); the runtime compares external values with
   `===` on strings, by content on Maps, or through the `R.EQUAL` / `R.COMPARE`

@@ -3,8 +3,9 @@
 # the OCaml backend and of the interpreter, for every test scope of
 # tests/trace. The two references differ in places (compiled code reports some
 # positions and values differently, and orders some exceptions differently),
-# so matching either counts. Elements whose value is a function have no value
-# in Scalc-based backends (Scalc drops it), which is reported apart. Scopes
+# so matching either counts. The interpreter's error messages also differ from
+# the OCaml runtime's, which the TypeScript runtime follows: a trace equal to
+# the interpreter's apart from those is reported apart. Scopes
 # of tests/trace/bad are made test scopes in a copy. Run in the dev image:
 #   kledg/in-dev-image.sh kledg/compare-traces.sh
 out=_build/trace-diff
@@ -24,8 +25,9 @@ for f in tests/trace/good/*.catala_en $bad/*.catala_en; do
     then echo "same as OCaml        $f $s"
     elif [ -s $out/ts-$n-$s.json ] && cmp -s $out/interp-$n-$s.json $out/ts-$n-$s.json
     then echo "same as interpreter  $f $s"
-    elif [ -s $out/ts-$n-$s.json ] && sed 's/,"value":"<function>"//g' $out/ocaml-$n-$s.json | cmp -s - $out/ts-$n-$s.json
-    then echo "same as OCaml, without function values  $f $s"
+    elif [ -s $out/ts-$n-$s.json ] && sed 's/,"message":"[^"]*"//g' $out/interp-$n-$s.json \
+        | cmp -s - "$(sed 's/,"message":"[^"]*"//g' $out/ts-$n-$s.json > $out/nomsg.json; echo $out/nomsg.json)"
+    then echo "same as interpreter, but the error message is the OCaml runtime's  $f $s"
     else echo "DIFFERENT            $f $s"; fail=1
     fi
   done
